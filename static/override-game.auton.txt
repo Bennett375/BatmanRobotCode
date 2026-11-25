@@ -1,0 +1,10 @@
+#BATMAN-AUTON V1
+#AUTON-MODE GAME
+#AUTON-ROUTE BOOMERANG
+#PATH-POINTS-START Override Game
+24,24,100,0
+48,36,100,60
+72,48,100,90
+#AUTON-ACTION 1 intake_in
+#AUTON-ACTION 2 roller_up
+#PATH.JERRYIO-DATA {"format":"path.jerryio v0.1","game":"V5RC Override","mode":"game"}

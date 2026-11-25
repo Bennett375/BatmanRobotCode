@@ -2,13 +2,89 @@
 #include "autonomous/auton_queue.hpp"
 
 #include <cmath>
+#include <fstream>
+#include <map>
+#include <sstream>
 #include <utility>
 
 #include "drivetrain/drivetrain.hpp"
+#include "localization/field_config.hpp"
 
 namespace auton {
 
 namespace {
+
+std::map<std::string, ParameterizedAutonAction>& named_actions() {
+    static std::map<std::string, ParameterizedAutonAction> actions;
+    return actions;
+}
+
+struct DesignerDirectives {
+    bool present = false;
+    bool script_only = false;
+    bool backwards = false;
+    RouteStyle route_style = RouteStyle::BOOMERANG;
+    struct Action {
+        std::string name;
+        std::vector<double> values;
+    };
+    std::multimap<std::size_t, Action> actions;
+    std::vector<Action> script_actions;
+};
+
+// Lines deliberately live in comments, so a normal PATH.JERRYIO reader and
+// the existing point parser both safely ignore them.
+DesignerDirectives read_designer_directives(const std::string& text) {
+    DesignerDirectives result;
+    std::istringstream input(text);
+    std::string line;
+    while (std::getline(input, line)) {
+        std::istringstream words(line);
+        std::string marker;
+        words >> marker;
+        if (marker == "#AUTON-BACKWARDS") {
+            result.present = true;
+            int value = 0;
+            words >> value;
+            result.backwards = value != 0;
+        } else if (marker == "#AUTON-ROUTE") {
+            result.present = true;
+            std::string value;
+            words >> value;
+            if (value == "TURN_DRIVE_TURN") {
+                result.route_style = RouteStyle::TURN_DRIVE_TURN;
+            }
+        } else if (marker == "#AUTON-ACTION") {
+            result.present = true;
+            std::size_t point = 0;
+            DesignerDirectives::Action action;
+            if (words >> point >> action.name) {
+                double value = 0.0;
+                while (words >> value) action.values.push_back(value);
+                result.actions.insert(std::make_pair(point, action));
+            }
+        } else if (marker == "#AUTON-SCRIPT") {
+            result.present = true;
+            result.script_only = true;
+        } else if (marker == "#AUTON-COMMAND") {
+            result.present = true;
+            DesignerDirectives::Action action;
+            if (words >> action.name) {
+                double value = 0.0;
+                while (words >> value) action.values.push_back(value);
+                result.script_actions.push_back(action);
+            }
+        }
+    }
+    return result;
+}
+
+std::string read_text_file(const std::string& filename) {
+    std::ifstream file(filename.c_str(), std::ios::binary);
+    std::ostringstream contents;
+    contents << file.rdbuf();
+    return contents.str();
+}
 
 class ScopedLock {
  public:
@@ -61,6 +137,18 @@ AutonRoutine AutonRoutine::from_path_text(std::string routine_text) {
     return routine;
 }
 
+void AutonRoutine::register_named_action(const std::string& name,
+                                         Action action) {
+    if (name.empty() || !action) return;
+    named_actions()[name] = [action](const std::vector<double>&) { action(); };
+}
+
+void AutonRoutine::register_parameterized_action(
+    const std::string& name, ParameterizedAutonAction action) {
+    if (name.empty() || !action) return;
+    named_actions()[name] = std::move(action);
+}
+
 AutonRoutine& AutonRoutine::set_backwards(bool backwards) {
     options.backwards = backwards;
     for (std::vector<std::shared_ptr<const AutonRoutine>>::iterator it =
@@ -87,6 +175,20 @@ AutonRoutine operator+(AutonRoutine first, const AutonRoutine& second) {
 }
 
 void DriveToPoseCall::drive_to_pose(drive::Drivetrain& drivetrain) const {
+    if (route_style == RouteStyle::TURN_DRIVE_TURN) {
+        const math::Point current = drivetrain.odometry().position();
+        math::angle<> travel_heading = current.angle_to(pose.position);
+        if (backwards) {
+            travel_heading = travel_heading + math::PI;
+        }
+        drivetrain.lemlib_turn_to_heading(travel_heading, max_speed,
+                                          heading_tolerance, timeout);
+        drivetrain.lemlib_drive_to_pt(pose.position, max_speed,
+                                      position_tolerance, timeout, backwards);
+        drivetrain.lemlib_turn_to_heading(pose.heading, max_speed,
+                                          heading_tolerance, timeout);
+        return;
+    }
     if (motion_backend == MotionBackend::LEMLIB) {
         drivetrain.lemlib_move_to_pose(
             pose, timeout, max_speed, dlead, position_tolerance, backwards,
@@ -121,7 +223,11 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
     std::function<bool(const AutonRoutine&)> append_routine;
     append_routine = [&](const AutonRoutine& part) {
         path::ParsedPath parsed;
+        DesignerDirectives directives;
         if (part.path_is_text || !part.path.empty()) {
+            const std::string source = part.path_is_text
+                ? part.path_contents : read_text_file(part.path);
+            directives = read_designer_directives(source);
             const bool path_loaded =
                 part.path_is_text
                     ? path::JerryIOPathParser::parse_text(
@@ -132,6 +238,28 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                           part.parse_options);
             if (!path_loaded) {
                 return false;
+            }
+
+            // Rotate the parsed path according to the configured quadrant so the
+            // routine keeps the same shape relative to the robot's start pose.
+            {
+                int rotations = (quadrant - 1) % 4;
+                if (rotations < 0) rotations += 4;
+                for (path::PathPoint& point : parsed.points) {
+                    double x = point.x.get_value();
+                    double y = point.y.get_value();
+                    double heading = point.heading.get_value();
+                    for (int i = 0; i < rotations; ++i) {
+                        const double next_x = -y;
+                        const double next_y = x;
+                        x = next_x;
+                        y = next_y;
+                        heading += 90.0;
+                    }
+                    point.x = x;
+                    point.y = y;
+                    point.heading = heading;
+                }
             }
 
             if (name_.empty()) name_ = parsed.name;
@@ -147,7 +275,41 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
             }
         }
 
-        for (std::size_t i = 0; i <= parsed.points.size(); ++i) {
+        if (directives.script_only) {
+            for (std::vector<DesignerDirectives::Action>::const_iterator it =
+                     directives.script_actions.begin();
+                 it != directives.script_actions.end(); ++it) {
+                std::map<std::string, ParameterizedAutonAction>::const_iterator registered =
+                    named_actions().find(it->name);
+                if (registered == named_actions().end()) {
+                    configuration_error_ = "Unknown script command: " + it->name;
+                    return false;
+                }
+                const ParameterizedAutonAction function = registered->second;
+                const std::vector<double> values = it->values;
+                queue_.push_back(AutonStep([function, values] { function(values); }));
+                loaded = true;
+            }
+        }
+
+        for (std::size_t i = 0; !directives.script_only &&
+                                i <= parsed.points.size(); ++i) {
+            const std::pair<std::multimap<std::size_t, DesignerDirectives::Action>::const_iterator,
+                            std::multimap<std::size_t, DesignerDirectives::Action>::const_iterator> named =
+                directives.actions.equal_range(i);
+            for (std::multimap<std::size_t, DesignerDirectives::Action>::const_iterator action = named.first;
+                 action != named.second; ++action) {
+                std::map<std::string, ParameterizedAutonAction>::const_iterator registered =
+                    named_actions().find(action->second.name);
+                if (registered == named_actions().end()) {
+                    configuration_error_ = "Unknown designer action: " + action->second.name;
+                    return false;
+                }
+                const ParameterizedAutonAction function = registered->second;
+                const std::vector<double> values = action->second.values;
+                queue_.push_back(AutonStep([function, values] { function(values); }));
+                loaded = true;
+            }
             for (std::vector<AutonActionAtPathPosition>::const_iterator it =
                      part.actions_at_path_positions.begin();
                  it != part.actions_at_path_positions.end(); ++it) {
@@ -171,9 +333,16 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
             call.close_distance = part.options.close_distance;
             call.timeout = part.options.timeout;
             call.stall_timeout = part.options.stall_timeout;
-            call.backwards = part.options.backwards;
+            call.backwards = directives.present
+                ? directives.backwards : part.options.backwards;
             call.speed_override = -1.0;
-            call.motion_backend = part.options.motion_backend;
+            // Designer routes intentionally standardize on the more accurate
+            // LemLib controllers. Hand-written AutonRoutine options remain
+            // authoritative for ordinary PATH.JERRYIO files.
+            call.motion_backend = directives.present
+                ? MotionBackend::LEMLIB : part.options.motion_backend;
+            call.route_style = directives.present
+                ? directives.route_style : part.options.route_style;
             call.point_index = i;
             call.path_speed = point.speed;
 

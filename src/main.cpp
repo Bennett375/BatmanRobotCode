@@ -34,8 +34,12 @@
 
 ASSET(routine_jerry_io_txt);
 ASSET(test_path_txt);
+ASSET(override_game_auton_txt);
+ASSET(override_skills_auton_txt);
+ASSET(current_full_points_auton_txt);
+ASSET(current_skills_auton_txt);
+ASSET(current_single_point_auton_txt);
 
-#define quadrant 1
 
 inline constexpr int robot_one_routine_number = 1;
 inline constexpr int robot_two_routine_number = 1;
@@ -237,6 +241,59 @@ inline controller::Controller* operator_controller = nullptr;
 inline debug::Screen* debug_screen = nullptr;
 inline auton::AutonQueue* auton_queue = nullptr;
 
+// These are the action names offered by tools/auton-designer.  Keep the
+// implementation here, next to the robot-specific mechanisms, while the file
+// format itself remains portable between routines.
+void register_designer_actions() {
+#if ACTIVE_ROBOT == 1
+    auton::AutonRoutine::register_parameterized_action(
+        "toggle_until_color", [](const std::vector<double>&) {
+            while (color_sensor.get_color() != target_toggle_color) {
+                intake.toggle();
+                pros::delay(250);
+                if (distance_sensor_y_forward.get_distance() > 5.0) {
+                    drivetrain->lemlib_drive_fwd(3);
+                    pros::delay(10);
+                }
+            }
+        });
+    auton::AutonRoutine::register_parameterized_action(
+        "drive", [](const std::vector<double>& v) {
+            if (!v.empty()) drivetrain->lemlib_drive_fwd(v[0]);
+        });
+    auton::AutonRoutine::register_parameterized_action(
+        "turn", [](const std::vector<double>& v) {
+            if (!v.empty()) drivetrain->lemlib_turn_to_heading(
+                math::angle<math::AngleUnits::DEGREES>(v[0]));
+        });
+    auton::AutonRoutine::register_parameterized_action("intake_in", [](const std::vector<double>& v) { intake.in(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_named_action("intake_stop", [] { intake.stop(); });
+    auton::AutonRoutine::register_parameterized_action("roller_up", [](const std::vector<double>& v) { roller.up_async(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("roller_down", [](const std::vector<double>& v) { roller.down(v.empty() ? 100.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("lift_up", [](const std::vector<double>& v) { lift.up(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("lift_down", [](const std::vector<double>& v) { lift.down(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("roller_intake", [](const std::vector<double>& v) { roller.intake(v.empty() ? 100.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("roller_outtake", [](const std::vector<double>& v) { roller.outtake(v.empty() ? 100.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("roller_persistent", [](const std::vector<double>& v) { roller.start_persistent_intake(v.empty() ? 30.0 : v[0]); });
+    auton::AutonRoutine::register_named_action("roller_stop_persistent", [] { roller.stop_persistent_intake(); });
+    auton::AutonRoutine::register_parameterized_action("roller_outtake_for", [](const std::vector<double>& v) { if (v.size() >= 2) roller.outtake_for(v[0], static_cast<std::uint32_t>(v[1])); });
+    auton::AutonRoutine::register_parameterized_action("roller_spin_to", [](const std::vector<double>& v) { if (v.size() >= 2) roller.spin_to(v[0], v[1]); });
+    auton::AutonRoutine::register_parameterized_action("lift_up_to", [](const std::vector<double>& v) { if (!v.empty()) lift.up_to(v[0]); });
+    auton::AutonRoutine::register_parameterized_action("lift_down_to", [](const std::vector<double>& v) { if (!v.empty()) lift.down_to(v[0]); });
+#else
+    auton::AutonRoutine::register_parameterized_action("lift_up", [](const std::vector<double>& v) { lift.up(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("lift_down", [](const std::vector<double>& v) { lift.down(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("claw_open", [](const std::vector<double>& v) { claw.open(v.empty() ? 100.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("claw_close", [](const std::vector<double>& v) { claw.close(v.empty() ? 100.0 : v[0]); });
+#endif
+    auton::AutonRoutine::register_parameterized_action(
+        "wait", [](const std::vector<double>& values) {
+            const double milliseconds = values.empty() ? 100.0 : values[0];
+            pros::delay(static_cast<std::uint32_t>(
+                math::clamp(milliseconds, 0.0, 15000.0)));
+        });
+}
+
 
 void odometry_task(void*) {
     bool calibration_reported = false;
@@ -359,6 +416,7 @@ void initialize() {
 
     drivetrain = new drive::Drivetrain(*odometry, left_motors, right_motors,
                                        *lemlib_chassis);
+    register_designer_actions();
     
     
 #if !DISTANCE_SENSOR_CALIBRATION_MODE
@@ -552,16 +610,22 @@ void initialize() {
     auton::AutonRoutine routine;
     switch (robot_one_routine_number) {
         case 1:
-            routine = toggle + full_points_routine;
+            routine = auton::AutonRoutine("static/current-full-points.auton.txt");
             break;
         case 2:
-            routine = toggle + single_point_routine;
+            routine = auton::AutonRoutine("static/current-single-point.auton.txt");
             break;
         case 3:
-            routine = toggle + skills_routine;
+            routine = auton::AutonRoutine("static/current-skills.auton.txt");
             break;
         case 4:
             routine = toggle;
+            break;
+        case 5:
+            routine = auton::AutonRoutine("static/override-game.auton.txt");
+            break;
+        case 6:
+            routine = auton::AutonRoutine("static/override-skills.auton.txt");
             break;
         default:
             routine = blank_routine;

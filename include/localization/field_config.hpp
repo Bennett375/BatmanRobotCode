@@ -4,6 +4,10 @@
 #include "mathlib/units/angleunit.hpp"
 #include "mathlib/units/coordinate.hpp"
 
+#ifndef quadrant
+#define quadrant 1
+#endif
+
 namespace localization {
 
 /**
@@ -24,8 +28,26 @@ constexpr math::fieldunit<> field_width = 144.0;
  * The robot starts against the +x edge of the field, level with the origin,
  * facing away from the center (+x direction).
  */
+#if quadrant == 1
+constexpr math::fieldunit<> start_position_x = -72.0;
+constexpr math::fieldunit<> start_position_y = 0.0;
+constexpr math::angle<> start_heading = math::PI;
+#elif quadrant == 2
+constexpr math::fieldunit<> start_position_x = 0.0;
+constexpr math::fieldunit<> start_position_y = -72.0;
+constexpr math::angle<> start_heading = math::PI / 4.0;
+#elif quadrant == 3
 constexpr math::fieldunit<> start_position_x = 72.0;
 constexpr math::fieldunit<> start_position_y = 0.0;
-constexpr math::angle<> start_heading = math::TAU;
+constexpr math::angle<> start_heading = math::PI / 2.0;
+#elif quadrant == 4
+constexpr math::fieldunit<> start_position_x = 0.0;
+constexpr math::fieldunit<> start_position_y = 72.0;
+constexpr math::angle<> start_heading = 3.0 * math::PI / 4.0;
+#else
+constexpr math::fieldunit<> start_position_x = -72.0;
+constexpr math::fieldunit<> start_position_y = 0.0;
+constexpr math::angle<> start_heading = math::PI;
+#endif
 
 }  // namespace localization

@@ -27,6 +27,14 @@ enum class MotionBackend {
     LEMLIB
 };
 
+/** The two field-motion styles exposed by the local routine designer. */
+enum class RouteStyle {
+    /** LemLib moveToPose (the "boomerang" controller). */
+    BOOMERANG,
+    /** Turn toward the point, drive to it, then turn to its saved heading. */
+    TURN_DRIVE_TURN
+};
+
 /**
  * @brief Motion settings applied to every pose generated from a path.
  *
@@ -62,10 +70,13 @@ struct AutonQueueOptions {
      * close-distance, and stall tolerances above.
      */
     MotionBackend motion_backend = MotionBackend::CUSTOM;
+    RouteStyle route_style = RouteStyle::BOOMERANG;
 };
 
 /** @brief A callable autonomous step. */
 using AutonAction = std::function<void()>;
+/** A designer action whose numeric arguments come from the routine file. */
+using ParameterizedAutonAction = std::function<void(const std::vector<double>&)>;
 
 /**
  * @brief An action inserted at a position in a parsed path.
@@ -128,6 +139,17 @@ struct AutonRoutine {
     static AutonRoutine from_path_text(std::string routine_text);
 
     /**
+     * Register a safe, code-defined mechanism action for a designer file.
+     * A file can only refer to a registered name; it never executes text from
+     * disk. Existing lambda routines remain fully supported.
+     */
+    static void register_named_action(const std::string& name, Action action);
+
+    /** Register a designer action that accepts zero or more numeric values. */
+    static void register_parameterized_action(
+        const std::string& name, ParameterizedAutonAction action);
+
+    /**
      * Configure this routine and its concatenated parts to drive generated
      * path moves in reverse.
      */
@@ -177,6 +199,7 @@ struct DriveToPoseCall {
     bool backwards = false;
     math::powerunit<math::PowerUnits::RAW_VOLTAGE> speed_override = -1.0;
     MotionBackend motion_backend = MotionBackend::CUSTOM;
+    RouteStyle route_style = RouteStyle::BOOMERANG;
 
     /** Index of the source point in the parsed path. */
     std::size_t point_index = 0;

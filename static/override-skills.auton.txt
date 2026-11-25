@@ -1,0 +1,12 @@
+#BATMAN-AUTON V1
+#AUTON-MODE SKILLS
+#AUTON-ROUTE TURN_DRIVE_TURN
+#PATH-POINTS-START Override Skills
+24,24,90,0
+36,48,90,30
+60,72,90,60
+84,96,90,90
+#AUTON-ACTION 1 intake_in
+#AUTON-ACTION 2 roller_down
+#AUTON-ACTION 3 lift_up
+#PATH.JERRYIO-DATA {"format":"path.jerryio v0.1","game":"V5RC Override","mode":"skills"}

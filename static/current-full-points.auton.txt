@@ -1,0 +1,40 @@
+#BATMAN-AUTON V1
+#AUTON-SCRIPT V1
+#AUTON-MODE GAME
+#PATH-POINTS-START Current Full Points (script compatibility point)
+0,0,0,0
+#AUTON-COMMAND toggle_until_color
+#AUTON-COMMAND drive -10
+#AUTON-COMMAND turn -80
+#AUTON-COMMAND roller_intake
+#AUTON-COMMAND roller_persistent 30
+#AUTON-COMMAND roller_up
+#AUTON-COMMAND drive -15
+#AUTON-COMMAND wait 100
+#AUTON-COMMAND roller_stop_persistent
+#AUTON-COMMAND roller_outtake_for 127 100
+#AUTON-COMMAND wait 200
+#AUTON-COMMAND roller_spin_to 127 118
+#AUTON-COMMAND drive 14.5
+#AUTON-COMMAND wait 100
+#AUTON-COMMAND turn 316.5
+#AUTON-COMMAND wait 100
+#AUTON-COMMAND roller_persistent 127
+#AUTON-COMMAND drive -26
+#AUTON-COMMAND wait 100
+#AUTON-COMMAND turn 316.5
+#AUTON-COMMAND wait 250
+#AUTON-COMMAND roller_spin_to 127 62.5
+#AUTON-COMMAND roller_intake
+#AUTON-COMMAND roller_up
+#AUTON-COMMAND lift_up_to 330
+#AUTON-COMMAND drive 12
+#AUTON-COMMAND wait 50
+#AUTON-COMMAND turn 255
+#AUTON-COMMAND wait 50
+#AUTON-COMMAND drive -14
+#AUTON-COMMAND lift_down_to 200
+#AUTON-COMMAND roller_stop_persistent
+#AUTON-COMMAND roller_outtake
+#AUTON-COMMAND lift_up_to 420
+#PATH.JERRYIO-DATA {"format":"path.jerryio v0.1","note":"Faithful migration of full_points_routine for quadrant 1"}

@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Batman Auton Designer — Override</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09111f;color:#edf3ff;font:14px Inter,ui-sans-serif,system-ui,sans-serif;display:grid;grid-template-columns:minmax(620px,1fr) 372px;height:100vh;letter-spacing:.01em}.field{position:relative;min-width:0;background:radial-gradient(circle at 50% 45%,#263a55,#121f33 62%,#0b1424)}.top{position:absolute;z-index:2;left:22px;right:22px;top:18px;display:flex;align-items:center;justify-content:space-between;background:#0d1728e8;border:1px solid #304664;box-shadow:0 12px 34px #0006;padding:12px 15px;border-radius:12px;backdrop-filter:blur(12px)}.brand{display:flex;gap:10px;align-items:center}.brandmark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#62d8ff,#7c68ff);color:#09111f;font-weight:900}.top strong{font-size:15px}.hint{opacity:.64;margin-top:3px;font-size:12px}.status{font-size:11px;font-weight:700;color:#78efb4;background:#15372e;padding:5px 8px;border-radius:20px}canvas{width:100%;height:100%;display:block;touch-action:none}.mouse-overlay{position:absolute;pointer-events:none;font:11px ui-monospace,monospace;color:#eaf2ff;background:#0d1728cc;padding:2px 6px;border-radius:4px;border:1px solid #304664;transform:translate(14px,14px);white-space:nowrap;z-index:3;display:none}aside{border-left:1px solid #283c58;padding:18px;overflow:auto;background:#0d1727}h2{font-size:18px;margin:0 0 3px}.subtitle{font-size:12px;color:#92a5c2;margin:0 0 16px}.section{border:1px solid #273c59;background:#111e31;border-radius:10px;padding:12px;margin:11px 0}.section h3{font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#86a4cb;margin:0 0 5px}label{display:block;font-size:12px;font-weight:700;color:#c6d5ec;margin:11px 0 5px}select,input,button{font:inherit;border-radius:7px;border:1px solid #334d70;background:#192a43;color:#edf3ff;padding:9px;width:100%}select:focus,input:focus{outline:2px solid #4ab9ed;border-color:transparent}button{cursor:pointer;background:linear-gradient(135deg,#168fd2,#5365e8);border:0;font-weight:750;margin-top:8px;box-shadow:0 5px 12px #0004}button:hover{filter:brightness(1.12)}button.secondary{background:#253851;color:#cedbf0}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.selected{padding:10px;background:#0b1626;border:1px solid #253a57;border-radius:7px;line-height:1.6;color:#cfe0f8;font-family:ui-monospace,monospace;font-size:12px}.actions{padding:0;margin:8px 0;list-style:none;max-height:140px;overflow:auto}.actions li{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:#0d192a;margin-bottom:4px;border-radius:5px}.actions li.active{outline:1px solid #ffca3a;background:#18273b}.actions button{width:auto;margin:0;padding:2px 8px;background:#81384c;box-shadow:none}.foot{font-size:12px;color:#91a4c1;line-height:1.5}.file{display:none}.legend{position:absolute;bottom:18px;left:22px;z-index:2;background:#0d1728d9;border:1px solid #304664;border-radius:8px;padding:8px 11px;font-size:11px;color:#bdcce3}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.green{background:#35d07f}.orange{background:#ff9f43}.blue{background:#55c8ff}.purple{background:#a855f7}
+.sim-controls{position:absolute;left:22px;right:22px;bottom:18px;z-index:2;display:flex;gap:8px;align-items:center;background:#0d1728e8;border:1px solid #304664;border-radius:8px;padding:8px 10px;backdrop-filter:blur(12px)}.sim-controls button{width:auto;margin:0;padding:6px 10px}.sim-controls input[type=range]{flex:1;margin:0}.sim-telemetry{font:11px ui-monospace,monospace;color:#cfe0f8;white-space:nowrap}</style>
+<main class="field"><div id="mouseOverlay" class="mouse-overlay"></div><div class="top"><div class="brand"><div class="brandmark">B</div><div><strong>Override · Autonomous Studio</strong><div class="hint">Click to add points or drive steps • Drag to refine • Select a point to configure</div></div></div><span class="status" id="saveStatus">LOCAL DRAFT</span></div><div class="legend"><span class="dot blue"></span>absolute (move to pose) <span class="dot purple"></span>relative (drive) <span class="dot green"></span>true pose <span class="dot orange"></span>odometry</div><canvas id="field"></canvas><div id="simControls" class="sim-controls"><button id="playSim">Play</button><button id="resetSim" class="secondary">Reset</button><button id="resetView" class="secondary">Reset view</button><input id="simScrubber" type="range" min="0" max="100" value="0" step="0.1"><span id="telemetryBottom" class="sim-telemetry">True: — | Odometry: —</span></div></main>
+<aside>
+  <h2>Routine workspace</h2><p class="subtitle">Override · PATH.JERRYIO-compatible export</p>
+  <div class="toolbar"><button id="load">Import routine</button><button id="saveLocal" class="secondary">Save draft</button><input class="file" id="fileInput" type="file" accept=".txt,.auton,.json"></div>
+  <div class="section"><h3>Routine settings</h3><label>Routine name <input id="name" value="override-game"></label>
+  <div class="row"><label>Match type<select id="mode"><option value="GAME">Game</option><option value="SKILLS">Skills</option></select></label><label>Point speed<input id="speed" type="number" min="1" max="127" value="100"></label></div>
+  <label>Drive controller<select id="route"><option value="BOOMERANG">Boomerang — LemLib moveToPose</option><option value="TURN_DRIVE_TURN">Turn, drive to point, turn</option></select></label><label><input id="backwards" type="checkbox"> Drive routine backwards</label>
+  <p class="foot">LemLib motion is used on the robot. Turn-drive-turn makes every point a deliberate turn → drive → final turn.</p></div><div class="section"><h3>Starting point</h3><div class="row"><label>X (inches)<input id="startX" type="number" step="0.1" value="-72"></label><label>Y (inches)<input id="startY" type="number" step="0.1" value="0"></label></div><label>Heading (degrees)<input id="startH" type="number" min="0" max="359" step="1" value="180"></label><p class="foot">Drag the start point on the field or type its pose here. Relative drives move with this point.</p></div>
+  <div class="section"><h3>Selected point</h3><div class="selected" id="selected">No point selected</div><label>Movement type<select id="movementType"><option value="absolute">Absolute (move to pose)</option><option value="relative">Relative (drive)</option></select></label><label id="pointEditorLabel">Final heading (degrees)<input id="heading" type="number" min="0" max="359" step="1" value="0"></label><button id="remove" class="secondary">Remove selected point</button></div>
+  <div class="section"><h3>Point trigger</h3><label>Function<select id="action"><option value="">No action</option><option value="wait">wait</option><option value="drive">drive</option><option value="turn">turn</option><option value="intake_in">intake_in</option><option>intake_stop</option><option>roller_up</option><option>roller_down</option><option>lift_up</option><option>lift_down</option><option>claw_open</option><option>claw_close</option></select></label><label id="valueLabel">Value (milliseconds for wait)<input id="actionValue" type="number" value="100" step="1"></label><button id="addAction">Attach action</button><ul class="actions" id="actions"></ul></div>
+  <div class="selected" id="telemetry">True: -<br>Odometry: -</div>
+  <button id="export">Download routine</button><p class="foot">Imports PATH.JERRYIO sampled point files or a previously exported `.auton.txt`. “Save draft” keeps a browser-local copy.</p>
+</aside>
+<script>
+const canvas = document.querySelector('#field');
+const ctx = canvas.getContext('2d');
+const mouseOverlay = document.querySelector('#mouseOverlay');
+const fieldImage = new Image();
+fieldImage.src = '../../field.png';
+fieldImage.onload = () => draw();
+const $ = id => document.getElementById(id);
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+let FIELD = {fieldLength: 144, fieldWidth: 144, startPositionX: -72, startPositionY: 0, startHeading: 180, quadrant: 1};
+let FIELD_HALF = FIELD.fieldLength / 2;
+const DRIVE_COMMAND = 'drive';
+const TURN_COMMAND = 'turn';
+const MovementType = Object.freeze({ ABSOLUTE: 'absolute', RELATIVE: 'relative' });
+
+let points = [
+  {x: -FIELD_HALF, y: 0, h: 180, movementType: MovementType.ABSOLUTE},
+  {x: -48, y: 12, h: 60, movementType: MovementType.ABSOLUTE}
+];
+let selected = 0;
+let selectedStep = -1;   // Script mode: drive command index. -1 selects the start pose.
+let drag = null;
+let view = {minX: -FIELD_HALF, minY: -FIELD_HALF, size: FIELD.fieldLength};
+let manualView = false;
+let touchState = null;
+let actions = [];
+let scriptCommands = [];
+let sim = null;
+let runner = 0;
+let manualMode = false;
+let simFrames = [];
+let simFrameIndex = 0;
+let simPlaying = false;
+let simTimer = 0;
+
+function isScriptMode() {
+  return scriptCommands.length > 0;
+}
+
+function wrap(angle) {
+  return (angle % 360 + 360) % 360;
+}
+
+function angleError(target, current) {
+  return ((target - current + 540) % 360) - 180;
+}
+
+function numberValue(value, fallback = 0) {
+  const parsed = parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function formatNumber(value) {
+  if (!Number.isFinite(value)) return '0';
+  return String(Math.round(value * 1000) / 1000);
+}
+
+function syncStartInputs() {
+  if (!points.length) return;
+  const start = points[0];
+  if (document.activeElement !== $('startX')) $('startX').value = formatNumber(start.x);
+  if (document.activeElement !== $('startY')) $('startY').value = formatNumber(start.y);
+  if (document.activeElement !== $('startH')) $('startH').value = Math.round(start.h);
+}
+
+function scriptStart() {
+  const point = points[0] || {x: FIELD.startPositionX, y: FIELD.startPositionY, h: FIELD.startHeading};
+  return {
+    x: numberValue(point.x),
+    y: numberValue(point.y),
+    h: wrap(numberValue(point.h)),
+    movementType: MovementType.ABSOLUTE
+  };
+}
+
+// Turn each script drive/turn command into a field-space pose. This is the
+// single source of truth for both the drawing and the simulation, so a
+// registered `drive` step is shown as a point without being written into the
+// exported PATH.JERRYIO point section.
+function scriptMotion() {
+  const start = scriptStart();
+  let pose = {x: start.x, y: start.y, h: start.h};
+  const steps = [];
+
+  scriptCommands.forEach((command, index) => {
+    const value = numberValue(command.value, NaN);
+    if (!Number.isFinite(value)) return;
+
+    if (command.name === DRIVE_COMMAND) {
+      const next = {
+        kind: 'drive',
+        movementType: MovementType.RELATIVE,
+        step: index,
+        distance: value,
+        x: pose.x + Math.cos(pose.h * Math.PI / 180) * value,
+        y: pose.y + Math.sin(pose.h * Math.PI / 180) * value,
+        h: pose.h
+      };
+      steps.push(next);
+      pose = {x: next.x, y: next.y, h: next.h};
+    } else if (command.name === TURN_COMMAND) {
+      const next = {
+        kind: 'turn',
+        movementType: MovementType.RELATIVE,
+        step: index,
+        x: pose.x,
+        y: pose.y,
+        h: wrap(value)
+      };
+      steps.push(next);
+      pose = {x: next.x, y: next.y, h: next.h};
+    }
+  });
+
+  return steps;
+}
+
+function resolvedPoints() {
+  const resolved = [];
+  let current = null;
+  points.forEach((point, index) => {
+    const type = point.movementType === MovementType.RELATIVE
+      ? MovementType.RELATIVE : MovementType.ABSOLUTE;
+    if (index === 0 || type === MovementType.ABSOLUTE) {
+      const next = {
+        x: numberValue(point.x),
+        y: numberValue(point.y),
+        h: wrap(numberValue(point.h)),
+        movementType: type
+      };
+      resolved.push(next);
+      current = next;
+    } else {
+      const next = {
+        x: current.x + numberValue(point.x),
+        y: current.y + numberValue(point.y),
+        h: wrap(numberValue(point.h)),
+        movementType: MovementType.RELATIVE
+      };
+      resolved.push(next);
+      current = next;
+    }
+  });
+  return resolved;
+}
+
+function selectedDriveStep() {
+  if (!isScriptMode() || selectedStep < 0) return null;
+  return scriptMotion().find(step => step.kind === 'drive' && step.step === selectedStep) || null;
+}
+
+function scriptEndPose() {
+  const steps = scriptMotion();
+  if (!steps.length) return scriptStart();
+  const last = steps[steps.length - 1];
+  return {x: last.x, y: last.y, h: last.h};
+}
+
+function resize() {
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  draw();
+}
+addEventListener('resize', resize);
+
+function canvasSquare() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const size = Math.min(width, height) * .82;
+  return {x: (width - size) / 2, y: (height - size) / 2, s: size};
+}
+
+// Keep the 144-inch field in view, but zoom out just enough to include script
+// drive points that sit outside it. The view is frozen during a drag so the
+// pointer mapping does not shift under the user.
+function refreshView() {
+  if (manualView) return;
+  const displayed = isScriptMode()
+    ? [scriptStart()].concat(scriptMotion().filter(step => step.kind === 'drive'))
+    : resolvedPoints();
+  let minX = -FIELD_HALF;
+  let minY = -FIELD_HALF;
+  let maxX = FIELD_HALF;
+  let maxY = FIELD_HALF;
+  displayed.forEach(point => {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  });
+
+  if (minX >= 0 && minY >= 0 && maxX <= 144 && maxY <= 144) {
+    view = {minX: 0, minY: 0, size: 144};
+    return;
+  }
+
+  const padding = 6;
+  minX -= padding;
+  minY -= padding;
+  maxX += padding;
+  maxY += padding;
+  const size = Math.max(maxX - minX, maxY - minY);
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  view = {minX: centerX - size / 2, minY: centerY - size / 2, size};
+}
+
+function screen(point) {
+  const square = canvasSquare();
+  return {
+    x: square.x + (point.x - view.minX) / view.size * square.s,
+    y: square.y + (view.minY + view.size - point.y) / view.size * square.s
+  };
+}
+
+function field(event) {
+  const square = canvasSquare();
+  const bounds = canvas.getBoundingClientRect();
+  const x = view.minX + (event.clientX - bounds.left - square.x) / square.s * view.size;
+  const y = view.minY + view.size -
+            (event.clientY - bounds.top - square.y) / square.s * view.size;
+  // Script routines are relative, so their points may legitimately sit just
+  // outside the 144-inch field. Let them be dragged through the canvas margin.
+  return isScriptMode() ? {x, y} : {x: clamp(x, -FIELD_HALF, FIELD_HALF), y: clamp(y, -FIELD_HALF, FIELD_HALF)};
+}
+
+function arrow(point, color, label) {
+  const location = screen(point);
+  const angle = point.h * Math.PI / 180;
+  const radius = 9;
+  ctx.save();
+  ctx.translate(location.x, location.y);
+  ctx.rotate(Math.PI / 2 - angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -radius);
+  ctx.lineTo(radius * .65, radius);
+  ctx.lineTo(0, radius * .55);
+  ctx.lineTo(-radius * .65, radius);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  if (label) {
+    ctx.fillStyle = color;
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, location.x + 12, location.y - 12);
+  }
+}
+
+function drawHeadingLine(location, angle, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(location.x + 11 * Math.cos(angle), location.y - 11 * Math.sin(angle));
+  ctx.lineTo(location.x + 27 * Math.cos(angle), location.y - 27 * Math.sin(angle));
+  ctx.stroke();
+}
+
+function drawValueBox(location, text) {
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'center';
+  const width = Math.max(18, ctx.measureText(text).width + 6);
+  ctx.fillStyle = '#172235';
+  ctx.fillRect(location.x + 12, location.y - 25, width, 15);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(text, location.x + 12 + width / 2, location.y - 14);
+}
+
+function drawPathPoint(point, index) {
+  const location = screen(point);
+  const angle = point.h * Math.PI / 180;
+  drawHeadingLine(location, angle, index === selected ? '#ffe06b' : '#24334d');
+  ctx.fillStyle = index === selected ? '#ffca3a'
+    : (point.movementType === MovementType.RELATIVE ? '#a855f7' : '#e84063');
+  ctx.beginPath();
+  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#172235';
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(index, location.x, location.y + 4);
+  drawValueBox(location, `${Math.round(point.h)}°`);
+}
+
+function drawStartPoint(point) {
+  const location = screen(point);
+  const angle = point.h * Math.PI / 180;
+  drawHeadingLine(location, angle, selectedStep < 0 ? '#ffe06b' : '#24334d');
+  ctx.fillStyle = selectedStep < 0 ? '#ffca3a' : '#55c8ff';
+  ctx.beginPath();
+  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#172235';
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('S', location.x, location.y + 4);
+  drawValueBox(location, `${Math.round(point.h)}°`);
+}
+
+function drawDrivePoint(step) {
+  const location = screen(step);
+  const angle = step.h * Math.PI / 180;
+  drawHeadingLine(location, angle, selectedStep === step.step ? '#ffe06b' : '#24334d');
+  ctx.fillStyle = selectedStep === step.step ? '#ffca3a' : '#a855f7';
+  ctx.beginPath();
+  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#172235';
+  ctx.font = 'bold 11px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(step.step, location.x, location.y + 4);
+  drawValueBox(location, `${step.distance.toFixed(1)}"`);
+}
+
+function draw() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!drag) refreshView();
+  ctx.clearRect(0, 0, width, height);
+
+  const topLeft = screen({x: -FIELD_HALF, y: FIELD_HALF});
+  const bottomRight = screen({x: FIELD_HALF, y: -FIELD_HALF});
+  const fieldWidth = bottomRight.x - topLeft.x;
+  const fieldHeight = bottomRight.y - topLeft.y;
+  if (fieldImage.complete && fieldImage.naturalWidth > 0) {
+    ctx.drawImage(fieldImage, topLeft.x, topLeft.y, fieldWidth, fieldHeight);
+  } else {
+    ctx.fillStyle = '#d9c89a';
+    ctx.fillRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
+  }
+  ctx.strokeStyle = '#aa9b74';
+  ctx.lineWidth = 1;
+  for (let world = -FIELD_HALF; world <= FIELD_HALF; world += 24) {
+    const vertical = screen({x: world, y: 0});
+    ctx.beginPath();
+    ctx.moveTo(vertical.x, topLeft.y);
+    ctx.lineTo(vertical.x, bottomRight.y);
+    ctx.stroke();
+    const horizontal = screen({x: 0, y: world});
+    ctx.beginPath();
+    ctx.moveTo(topLeft.x, horizontal.y);
+    ctx.lineTo(bottomRight.x, horizontal.y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#4f5870';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
+
+  const script = isScriptMode();
+  const motion = script ? scriptMotion() : [];
+  const start = script ? scriptStart() : null;
+  const route = script ? [start].concat(motion.filter(step => step.kind === 'drive')) : resolvedPoints();
+
+  ctx.lineWidth = 3;
+  const boomerang = $('route').value !== 'TURN_DRIVE_TURN';
+  if (boomerang) {
+    for (let index = 1; index < route.length; index++) {
+      const previous = route[index - 1];
+      const point = route[index];
+      const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
+      const tension = distance / 3;
+      const control1 = {
+        x: previous.x + Math.sin(previous.h * Math.PI / 180) * tension,
+        y: previous.y + Math.cos(previous.h * Math.PI / 180) * tension
+      };
+      const control2 = {
+        x: point.x - Math.sin(point.h * Math.PI / 180) * tension,
+        y: point.y - Math.cos(point.h * Math.PI / 180) * tension
+      };
+      ctx.strokeStyle = point.movementType === MovementType.RELATIVE ? '#a855f7' : '#127dc1';
+      ctx.beginPath();
+      const startLocation = screen(previous);
+      const handle1 = screen(control1);
+      const handle2 = screen(control2);
+      const endLocation = screen(point);
+      ctx.moveTo(startLocation.x, startLocation.y);
+      ctx.bezierCurveTo(handle1.x, handle1.y, handle2.x, handle2.y, endLocation.x, endLocation.y);
+      ctx.stroke();
+    }
+  } else {
+    route.forEach((point, index) => {
+      if (!index) return;
+      const previous = route[index - 1];
+      ctx.strokeStyle = point.movementType === MovementType.RELATIVE ? '#a855f7' : '#127dc1';
+      ctx.beginPath();
+      const startLocation = screen(previous);
+      const endLocation = screen(point);
+      ctx.moveTo(startLocation.x, startLocation.y);
+      ctx.lineTo(endLocation.x, endLocation.y);
+      ctx.stroke();
+    });
+  }
+
+  if (script) {
+    drawStartPoint(start);
+    motion.filter(step => step.kind === 'drive').forEach(drawDrivePoint);
+  } else {
+    resolvedPoints().forEach(drawPathPoint);
+  }
+
+  if (sim) {
+    arrow(sim.truePose, '#35d07f', 'true');
+    arrow(sim.odom, '#ff9f43', 'odom');
+  }
+  syncStartInputs();
+  updateUI();
+}
+
+function setEditor(label, value, step, isDistance) {
+  $('pointEditorLabel').firstChild.textContent = label;
+  $('heading').step = step;
+  if (isDistance) {
+    $('heading').removeAttribute('min');
+    $('heading').removeAttribute('max');
+  } else {
+    $('heading').min = '0';
+    $('heading').max = '359';
+  }
+  // Do not fight the user while they are typing in the field.
+  if (document.activeElement !== $('heading')) $('heading').value = value;
+}
+
+function updateUI() {
+  if (selectedStep >= scriptCommands.length) selectedStep = -1;
+
+  if (isScriptMode()) {
+    const step = selectedDriveStep();
+    if (step) {
+      $('selected').textContent =
+        `step ${step.step}: drive ${step.distance.toFixed(1)} in, heading ${step.h.toFixed(0)}°`;
+      setEditor('Drive distance (inches)', step.distance.toFixed(1), '0.1', true);
+      $('remove').textContent = 'Remove selected drive step';
+      $('remove').disabled = false;
+    } else {
+      const start = scriptStart();
+      $('selected').textContent =
+        `start: x ${start.x.toFixed(1)} in, y ${start.y.toFixed(1)} in, heading ${start.h.toFixed(0)}°`;
+      setEditor('Start heading (degrees)', Math.round(start.h), '1', false);
+      $('remove').textContent = 'Remove selected point';
+      $('remove').disabled = true;
+    }
+  } else {
+    const point = points[selected];
+    $('selected').textContent = point
+      ? `#${selected}: x ${point.x.toFixed(1)} in, y ${point.y.toFixed(1)} in, heading ${point.h.toFixed(0)}°`
+      : 'No point selected';
+    setEditor('Final heading (degrees)', point ? Math.round(point.h) : 0, '1', false);
+    $('remove').textContent = 'Remove selected point';
+    $('remove').disabled = false;
+  }
+
+  const shown = scriptCommands.length
+    ? scriptCommands.map((action, index) =>
+        `<li class="${index === selectedStep ? 'active' : ''}">step ${index}: ${action.name}${action.value !== '' ? '(' + action.value + ')' : ''}<button data-i="${index}">×</button></li>`)
+    : actions.map((action, index) =>
+        `<li>point ${action.point}: ${action.name}${action.value !== '' ? '(' + action.value + ')' : ''}<button data-i="${index}">×</button></li>`);
+  $('actions').innerHTML = shown.join('');
+  document.querySelectorAll('[data-i]').forEach(button => {
+    button.onclick = () => {
+      if (scriptCommands.length) removeScriptCommand(+button.dataset.i);
+      else {
+        actions.splice(+button.dataset.i, 1);
+        draw();
+      }
+    };
+  });
+
+  const movementTypeSelect = $('movementType');
+  if (isScriptMode()) {
+    movementTypeSelect.value = MovementType.ABSOLUTE;
+    movementTypeSelect.disabled = true;
+  } else {
+    movementTypeSelect.disabled = false;
+    if (points[selected]) {
+      movementTypeSelect.value = points[selected].movementType === MovementType.RELATIVE
+        ? MovementType.RELATIVE : MovementType.ABSOLUTE;
+    }
+  }
+
+  if (sim) {
+    const telemetryText =
+      `True: ${sim.truePose.x.toFixed(1)}, ${sim.truePose.y.toFixed(1)}, ${sim.truePose.h.toFixed(0)}° | ` +
+      `Odometry: ${sim.odom.x.toFixed(1)}, ${sim.odom.y.toFixed(1)}, ${sim.odom.h.toFixed(0)}°`;
+    $('telemetry').innerHTML = telemetryText.replace(' | ', '<br>');
+    const bottom = $('telemetryBottom');
+    if (bottom) bottom.textContent = telemetryText;
+  }
+}
+
+function cloneSimState(state) {
+  return {
+    mode: state.mode,
+    truePose: {...state.truePose},
+    odom: {...state.odom},
+    target: state.target,
+    last: state.last,
+    steps: state.steps ? state.steps.map(step => ({...step})) : undefined
+  };
+}
+
+function resetSim() {
+  cancelAnimationFrame(runner);
+  runner = 0;
+  if (simTimer) {
+    clearInterval(simTimer);
+    simTimer = 0;
+  }
+  simPlaying = false;
+  simFrames = [];
+  simFrameIndex = 0;
+  if (isScriptMode()) {
+    const start = scriptStart();
+    sim = {
+      mode: 'script',
+      truePose: {...start},
+      odom: {...start},
+      steps: scriptMotion(),
+      target: 0,
+      last: 0
+    };
+  } else {
+    const point = points[0] || {x: FIELD.startPositionX, y: FIELD.startPositionY, h: FIELD.startHeading};
+    sim = {mode: 'path', truePose: {...point}, odom: {...point}, target: 1, last: 0};
+  }
+  const scrubber = $('simScrubber');
+  if (scrubber) scrubber.value = 0;
+  const playButton = $('playSim');
+  if (playButton) playButton.textContent = 'Play';
+  draw();
+}
+
+function tick(timestamp) {
+  if (!runner) return;
+  const state = sim;
+  const dt = Math.min(.04, (timestamp - state.last) / 1000 || .016);
+  state.last = timestamp;
+
+  if (state.mode === 'script') {
+    // Pick up edits made while the simulation is running.
+    state.steps = scriptMotion();
+    const step = state.steps[state.target];
+    if (!step) {
+      runner = 0;
+      draw();
+      return;
+    }
+
+    if (step.kind === 'turn') {
+      const turn = clamp(angleError(step.h, state.truePose.h) * 2.2, -150, 150);
+      state.truePose.h = wrap(state.truePose.h + turn * dt);
+      state.odom.h = wrap(state.odom.h + turn * dt * .988 + .04 * dt);
+      if (Math.abs(angleError(step.h, state.truePose.h)) < 1) {
+        state.truePose.h = step.h;
+        state.odom.h = step.h;
+        state.target++;
+      }
+    } else {
+      const axisX = Math.cos(step.h * Math.PI / 180);
+      const axisY = Math.sin(step.h * Math.PI / 180);
+      const remaining = (step.x - state.truePose.x) * axisX +
+                        (step.y - state.truePose.y) * axisY;
+      const distance = Math.abs(remaining);
+      if (distance < .2) {
+        const dx = step.x - state.truePose.x;
+        const dy = step.y - state.truePose.y;
+        state.truePose.x = step.x;
+        state.truePose.y = step.y;
+        state.odom.x += dx * 1.004;
+        state.odom.y += dy * 1.004;
+        state.target++;
+      } else {
+        const forward = clamp(distance * 4, 0, 72) * Math.sign(remaining);
+        const dx = axisX * forward * dt;
+        const dy = axisY * forward * dt;
+        state.truePose.x += dx;
+        state.truePose.y += dy;
+        state.odom.x += dx * 1.004;
+        state.odom.y += dy * 1.004;
+      }
+    }
+
+    draw();
+    runner = manualMode ? 1 : requestAnimationFrame(tick);
+    return;
+  }
+
+  const goal = points[state.target];
+  if (!goal) {
+    runner = 0;
+    draw();
+    return;
+  }
+
+  const dx = goal.x - state.truePose.x;
+  const dy = goal.y - state.truePose.y;
+  const distance = Math.hypot(dx, dy);
+  const travel = wrap(Math.atan2(dy, dx) * 180 / Math.PI);
+  const style = $('route').value;
+
+  let turn = 0;
+  let forward = 0;
+  if (style === 'TURN_DRIVE_TURN') {
+    const headingError = angleError(travel, state.truePose.h);
+    if (distance > 0.55 && Math.abs(headingError) > 1) {
+      turn = clamp(headingError * 2.2, -150, 150);
+      forward = 0;
+    } else if (distance > 0.55) {
+      turn = 0;
+      forward = clamp(distance * 4, 0, 72);
+    } else {
+      const finalError = angleError(goal.h, state.truePose.h);
+      if (Math.abs(finalError) > 1) {
+        turn = clamp(finalError * 2.2, -150, 150);
+        forward = 0;
+      } else {
+        state.target++;
+      }
+    }
+  } else {
+    const desired = wrap(travel + clamp(angleError(goal.h, travel), -35, 35));
+    turn = clamp(angleError(desired, state.truePose.h) * 2.2, -150, 150);
+    forward = Math.abs(angleError(desired, state.truePose.h)) < 55
+      ? clamp(distance * 4, 0, 72)
+      : 0;
+    if (distance < .55 && Math.abs(angleError(goal.h, state.truePose.h)) < 4) state.target++;
+  }
+
+  state.truePose.h = wrap(state.truePose.h + turn * dt);
+  state.truePose.x += Math.cos(state.truePose.h * Math.PI / 180) * forward * dt;
+  state.truePose.y += Math.sin(state.truePose.h * Math.PI / 180) * forward * dt;
+
+  const drift = 1.004;
+  state.odom.h = wrap(state.odom.h + turn * dt * .988 + .04 * dt);
+  state.odom.x += Math.cos(state.odom.h * Math.PI / 180) * forward * dt * drift;
+  state.odom.y += Math.sin(state.odom.h * Math.PI / 180) * forward * dt * drift;
+  draw();
+  runner = manualMode ? 1 : requestAnimationFrame(tick);
+}
+
+function clickRadiusField() {
+  const square = canvasSquare();
+  return square.s > 0 ? (8 / square.s) * view.size : 8;
+}
+
+function nearestDriveStep(position) {
+  let nearest = null;
+  let best = clickRadiusField();
+  scriptMotion().forEach(step => {
+    if (step.kind !== 'drive') return;
+    const distance = Math.hypot(step.x - position.x, step.y - position.y);
+    if (distance < best) {
+      best = distance;
+      nearest = step;
+    }
+  });
+  return nearest;
+}
+
+function nearestPathPoint(position) {
+  let nearest = -1;
+  let best = clickRadiusField();
+  resolvedPoints().forEach((point, index) => {
+    const distance = Math.hypot(point.x - position.x, point.y - position.y);
+    if (distance < best) {
+      best = distance;
+      nearest = index;
+    }
+  });
+  return nearest;
+}
+
+function removeScriptCommand(index) {
+  if (index < 0 || index >= scriptCommands.length) return;
+  scriptCommands.splice(index, 1);
+  if (selectedStep === index) selectedStep = -1;
+  else if (selectedStep > index) selectedStep--;
+  draw();
+}
+
+canvas.onpointerdown = event => {
+  const position = field(event);
+
+  if (isScriptMode()) {
+    const start = scriptStart();
+    if (Math.hypot(start.x - position.x, start.y - position.y) < clickRadiusField()) {
+      selectedStep = -1;
+      drag = {kind: 'start'};
+      canvas.setPointerCapture(event.pointerId);
+      draw();
+      return;
+    }
+
+    const step = nearestDriveStep(position);
+    if (step) {
+      selectedStep = step.step;
+      drag = {
+        kind: 'drive',
+        step: step.step,
+        startField: position,
+        startDistance: step.distance,
+        heading: step.h
+      };
+      canvas.setPointerCapture(event.pointerId);
+      draw();
+      return;
+    }
+
+    // Clicking empty field appends a drive step. The click is projected onto
+    // the current heading axis, so the new point can only change distance.
+    const end = scriptEndPose();
+    const axisX = Math.cos(end.h * Math.PI / 180);
+    const axisY = Math.sin(end.h * Math.PI / 180);
+    const distance = (position.x - end.x) * axisX + (position.y - end.y) * axisY;
+    if (Math.abs(distance) >= .1) {
+      scriptCommands.push({name: DRIVE_COMMAND, value: formatNumber(distance)});
+      selectedStep = scriptCommands.length - 1;
+      drag = null;
+      draw();
+    }
+    return;
+  }
+
+  const nearest = nearestPathPoint(position);
+  if (nearest >= 0) {
+    selected = nearest;
+    drag = {kind: 'path', index: nearest};
+    canvas.setPointerCapture(event.pointerId);
+  } else {
+    const prior = points.at(-1);
+    const heading = prior
+      ? wrap(Math.atan2(position.y - prior.y, position.x - prior.x) * 180 / Math.PI)
+      : 0;
+    points.push({x: position.x, y: position.y, h: heading, movementType: MovementType.ABSOLUTE});
+    selected = points.length - 1;
+    drag = {kind: 'path', index: selected};
+  }
+  draw();
+};
+
+canvas.onpointermove = event => {
+  if (!drag) return;
+  const position = field(event);
+
+  if (drag.kind === 'start') {
+    if (points[0]) {
+      points[0].x = position.x;
+      points[0].y = position.y;
+    }
+    draw();
+    return;
+  }
+
+  if (drag.kind === 'path') {
+    const index = drag.index;
+    const isRelative = points[index] && points[index].movementType === MovementType.RELATIVE;
+    if (isRelative) {
+      const previous = index > 0 ? resolvedPoints()[index - 1] : null;
+      if (previous) {
+        const currentResolved = resolvedPoints()[index];
+        const deltaX = currentResolved.x - previous.x;
+        const deltaY = currentResolved.y - previous.y;
+        const length = Math.hypot(deltaX, deltaY);
+        let axisX = 1;
+        let axisY = 0;
+        if (length > 1e-6) {
+          axisX = deltaX / length;
+          axisY = deltaY / length;
+        } else {
+          axisX = Math.cos(previous.h * Math.PI / 180);
+          axisY = Math.sin(previous.h * Math.PI / 180);
+        }
+        const distance = (position.x - previous.x) * axisX +
+                         (position.y - previous.y) * axisY;
+        points[index].x = axisX * distance;
+        points[index].y = axisY * distance;
+      } else {
+        points[index].x = position.x;
+        points[index].y = position.y;
+      }
+    } else {
+      points[index].x = position.x;
+      points[index].y = position.y;
+    }
+    draw();
+    return;
+  }
+
+  if (drag.kind === 'drive') {
+    // Only the component along the point's rotated heading axis changes the
+    // drive distance. Perpendicular motion is ignored, so the point slides
+    // along its own line instead of becoming a free-floating path point.
+    const axisX = Math.sin(drag.heading * Math.PI / 180);
+    const axisY = Math.cos(drag.heading * Math.PI / 180);
+    const delta = (position.x - drag.startField.x) * axisX +
+                  (position.y - drag.startField.y) * axisY;
+    scriptCommands[drag.step].value = formatNumber(drag.startDistance + delta);
+    draw();
+  }
+};
+
+canvas.onpointerup = () => {
+  drag = null;
+  draw();
+};
+
+canvas.onmousemove = event => {
+  const bounds = canvas.getBoundingClientRect();
+  const pos = field(event);
+  mouseOverlay.style.left = (event.clientX - bounds.left) + 'px';
+  mouseOverlay.style.top = (event.clientY - bounds.top) + 'px';
+  mouseOverlay.textContent = `${pos.x.toFixed(1)}, ${pos.y.toFixed(1)} in`;
+  mouseOverlay.style.display = 'block';
+};
+canvas.onmouseleave = () => {
+  mouseOverlay.style.display = 'none';
+};
+
+canvas.onwheel = event => {
+  event.preventDefault();
+  const square = canvasSquare();
+  if (event.ctrlKey) {
+    const factor = event.deltaY > 0 ? 1.1 : (1 / 1.1);
+    const bounds = canvas.getBoundingClientRect();
+    const sx = event.clientX - bounds.left - square.x;
+    const sy = event.clientY - bounds.top - square.y;
+    const currentSize = view.size;
+    const newSize = Math.max(10, Math.min(1000, currentSize * factor));
+    const mouseField = field(event);
+    const newMinX = mouseField.x - (sx / square.s) * newSize;
+    const newMinY = mouseField.y - newSize + (sy / square.s) * newSize;
+    view = {minX: newMinX, minY: newMinY, size: newSize};
+    manualView = true;
+    draw();
+    return;
+  }
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
+    const fieldDelta = (event.deltaX / square.s) * view.size;
+    view = {minX: view.minX + fieldDelta, minY: view.minY, size: view.size};
+    manualView = true;
+    draw();
+    return;
+  }
+  const fieldDelta = (event.deltaY / square.s) * view.size;
+  view = {minX: view.minX, minY: view.minY - fieldDelta, size: view.size};
+  manualView = true;
+  draw();
+};
+
+canvas.addEventListener('touchstart', event => {
+  if (event.touches.length === 2) {
+    event.preventDefault();
+    const t0 = event.touches[0];
+    const t1 = event.touches[1];
+    touchState = {
+      distance: Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY),
+      view: {minX: view.minX, minY: view.minY, size: view.size}
+    };
+  }
+}, {passive: false});
+
+canvas.addEventListener('touchmove', event => {
+  if (event.touches.length === 2 && touchState) {
+    event.preventDefault();
+    const t0 = event.touches[0];
+    const t1 = event.touches[1];
+    const newDistance = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+    const factor = touchState.distance / newDistance;
+    const bounds = canvas.getBoundingClientRect();
+    const square = canvasSquare();
+    const midX = (t0.clientX + t1.clientX) / 2;
+    const midY = (t0.clientY + t1.clientY) / 2;
+    const sx = midX - bounds.left - square.x;
+    const sy = midY - bounds.top - square.y;
+    const fieldMid = field({clientX: midX, clientY: midY});
+    const newSize = Math.max(10, Math.min(1000, touchState.view.size * factor));
+    const newMinX = fieldMid.x - (sx / square.s) * newSize;
+    const newMinY = fieldMid.y - newSize + (sy / square.s) * newSize;
+    view = {minX: newMinX, minY: newMinY, size: newSize};
+    manualView = true;
+    draw();
+  }
+}, {passive: false});
+
+canvas.addEventListener('touchend', () => {
+  touchState = null;
+});
+
+canvas.oncontextmenu = event => {
+  event.preventDefault();
+  const position = field(event);
+  if (isScriptMode()) {
+    const step = nearestDriveStep(position);
+    if (step) {
+      removeScriptCommand(step.step);
+      return;
+    }
+    return;
+  }
+  const index = nearestPathPoint(position);
+  if (index >= 0) {
+    selected = index;
+    $('remove').click();
+  }
+};
+
+$('heading').oninput = () => {
+  if (isScriptMode()) {
+    const step = selectedDriveStep();
+    if (step) {
+      const value = numberValue($('heading').value, step.distance);
+      scriptCommands[step.step].value = formatNumber(value);
+    } else if (points[0]) {
+      points[0].h = wrap(numberValue($('heading').value, points[0].h));
+    }
+    draw();
+    return;
+  }
+  if (points[selected]) {
+    points[selected].h = wrap(+$('heading').value);
+    draw();
+  }
+};
+
+['startX', 'startY', 'startH'].forEach(id => {
+  $(id).oninput = () => {
+    if (!points[0]) points[0] = {x: 0, y: 0, h: 0, movementType: MovementType.ABSOLUTE};
+    if (id === 'startX') points[0].x = numberValue($('startX').value, points[0].x);
+    if (id === 'startY') points[0].y = numberValue($('startY').value, points[0].y);
+    if (id === 'startH') points[0].h = wrap(numberValue($('startH').value, points[0].h));
+    draw();
+  };
+});
+
+$('movementType').onchange = () => {
+  if (isScriptMode()) return;
+  if (!points[selected]) return;
+  const newType = $('movementType').value === MovementType.RELATIVE
+    ? MovementType.RELATIVE : MovementType.ABSOLUTE;
+  const before = resolvedPoints();
+  const absolutePosition = before[selected];
+  const previous = selected > 0 ? before[selected - 1] : null;
+  points[selected].movementType = newType;
+  if (newType === MovementType.RELATIVE && previous) {
+    points[selected].x = absolutePosition.x - previous.x;
+    points[selected].y = absolutePosition.y - previous.y;
+    points[selected].h = absolutePosition.h;
+  } else {
+    points[selected].x = absolutePosition.x;
+    points[selected].y = absolutePosition.y;
+    points[selected].h = absolutePosition.h;
+  }
+  draw();
+};
+
+$('action').onchange = () => {
+  const name = $('action').value;
+  $('valueLabel').firstChild.textContent =
+    name === 'wait' ? 'Value (milliseconds)' :
+    name === 'drive' ? 'Distance (inches, negative reverses)' :
+    name === 'turn' ? 'Heading (degrees)' :
+    'Value (optional speed / argument)';
+};
+
+$('addAction').onclick = () => {
+  const name = $('action').value;
+  const value = $('actionValue').value;
+  if (!name) return;
+
+  if (isScriptMode()) {
+    scriptCommands.push({name, value});
+    if (name === DRIVE_COMMAND) selectedStep = scriptCommands.length - 1;
+    draw();
+  } else if (selected >= 0) {
+    actions.push({point: selected, name, value});
+    draw();
+  }
+};
+
+$('remove').onclick = () => {
+  if (isScriptMode()) {
+    if (selectedStep >= 0) removeScriptCommand(selectedStep);
+    return;
+  }
+  if (selected < 0) return;
+  points.splice(selected, 1);
+  actions = actions
+    .filter(action => action.point !== selected)
+    .map(action => ({
+      point: action.point > selected ? action.point - 1 : action.point,
+      name: action.name,
+      value: action.value
+    }));
+  selected = Math.min(selected, points.length - 1);
+  draw();
+};
+
+// replaced by playSim handler below
+function computeSimFrames() {
+  try {
+    resetSim();
+    manualMode = true;
+    runner = 1;
+    simFrames = [];
+    simFrames.push(cloneSimState(sim));
+    let time = 16;
+    sim.last = 0;
+    const mode = $('mode').value;
+    const maxRuntime = mode === 'SKILLS' ? 60000 : 15000;
+    while (runner === 1 && sim && time < maxRuntime) {
+      tick(time);
+      time += 16;
+      if (sim) simFrames.push(cloneSimState(sim));
+      if (simFrames.length > 100000) break;
+    }
+    runner = 0;
+  } catch (error) {
+    alert('Simulation failed: ' + (error && error.message ? error.message : error));
+  } finally {
+    manualMode = false;
+    runner = 0;
+  }
+}
+
+function showSimFrame(index) {
+  if (!simFrames.length) return;
+  index = Math.max(0, Math.min(simFrames.length - 1, index));
+  simFrameIndex = index;
+  sim = cloneSimState(simFrames[index]);
+  const scrubber = $('simScrubber');
+  if (scrubber) scrubber.value = (index / Math.max(1, simFrames.length - 1)) * 100;
+  if (sim) {
+    const telemetryText =
+      `True: ${sim.truePose.x.toFixed(1)}, ${sim.truePose.y.toFixed(1)}, ${sim.truePose.h.toFixed(0)}° | ` +
+      `Odometry: ${sim.odom.x.toFixed(1)}, ${sim.odom.y.toFixed(1)}, ${sim.odom.h.toFixed(0)}°` +
+      ` | Frame ${index + 1}/${simFrames.length}`;
+    $('telemetry').innerHTML = telemetryText.replace(' | ', '<br>').replace(' | ', '<br>');
+    const bottom = $('telemetryBottom');
+    if (bottom) bottom.textContent = telemetryText;
+  }
+  draw();
+}
+
+function playSim() {
+  if (simPlaying) {
+    if (simTimer) {
+      clearInterval(simTimer);
+      simTimer = 0;
+    }
+    simPlaying = false;
+    $('playSim').textContent = 'Play';
+    return;
+  }
+  if (!simFrames.length) computeSimFrames();
+  if (simFrameIndex >= simFrames.length - 1) simFrameIndex = 0;
+  simPlaying = true;
+  $('playSim').textContent = 'Pause';
+  simTimer = setInterval(() => {
+    if (simFrameIndex < simFrames.length - 1) {
+      showSimFrame(simFrameIndex + 1);
+    } else {
+      playSim();
+    }
+  }, 16);
+}
+
+$('playSim').onclick = playSim;
+$('resetSim').onclick = resetSim;
+$('simScrubber').oninput = () => {
+  if (simPlaying) playSim();
+  if (!simFrames.length) computeSimFrames();
+  const value = +$('simScrubber').value;
+  const index = Math.round((value / 100) * (simFrames.length - 1));
+  showSimFrame(index);
+};
+$('resetView').onclick = () => { manualView = false; draw(); };
+
+function setStatus(text) {
+  $('saveStatus').textContent = text;
+}
+
+function draft() {
+  return {
+    name: $('name').value,
+    mode: $('mode').value,
+    route: $('route').value,
+    backwards: $('backwards').checked,
+    speed: $('speed').value,
+    points,
+    actions,
+    scriptCommands
+  };
+}
+
+function restore(data) {
+  if (!data || !Array.isArray(data.points) || !data.points.length) return false;
+  points = data.points.map(point => ({
+    x: +point.x,
+    y: +point.y,
+    h: wrap(+point.h || 0),
+    movementType: point.movementType === MovementType.RELATIVE
+      ? MovementType.RELATIVE : MovementType.ABSOLUTE
+  }));
+  actions = (data.actions || []).map(action => ({
+    point: +action.point,
+    name: action.name,
+    value: String(action.value ?? '')
+  }));
+  scriptCommands = (data.scriptCommands || []).map(action => ({
+    name: action.name,
+    value: String(action.value ?? '')
+  }));
+  $('name').value = data.name || 'override-routine';
+  $('mode').value = data.mode || 'GAME';
+  $('route').value = data.route || 'BOOMERANG';
+  $('backwards').checked = !!data.backwards;
+  $('speed').value = data.speed || 100;
+  selected = 0;
+  selectedStep = -1;
+  drag = null;
+  resetSim();
+  setStatus('DRAFT LOADED');
+  return true;
+}
+
+function parseRoutine(text, fileName = 'imported-routine') {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  let inside = false;
+  const loaded = [];
+  const importedActions = [];
+  const commands = [];
+  let name = fileName.replace(/\.[^.]+$/, '');
+  let route = 'BOOMERANG';
+  let mode = 'GAME';
+  let speed = 100;
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.startsWith('#PATH-POINTS-START')) {
+      inside = true;
+      name = line.slice('#PATH-POINTS-START'.length).trim() || name;
+      continue;
+    }
+    if (line.startsWith('#PATH.JERRYIO-DATA')) inside = false;
+    if (line.startsWith('#AUTON-MODE')) mode = line.split(/\s+/)[1] || mode;
+    if (line.startsWith('#AUTON-ROUTE')) route = line.split(/\s+/)[1] || route;
+    if (line.startsWith('#AUTON-ACTION')) {
+      const parts = line.split(/\s+/);
+      if (parts.length >= 3) importedActions.push({
+        point: +parts[1],
+        name: parts[2],
+        value: parts.slice(3).join(' ')
+      });
+      continue;
+    }
+    if (line.startsWith('#AUTON-COMMAND')) {
+      const parts = line.split(/\s+/);
+      if (parts.length >= 2) commands.push({
+        name: parts[1],
+        value: parts.slice(2).join(' ')
+      });
+      continue;
+    }
+    if (!inside || !line || line[0] === '#') continue;
+
+    const fields = line.split(',').map(Number);
+    if (fields.length >= 3 && fields.slice(0, 3).every(Number.isFinite)) {
+      loaded.push({
+        x: fields[0],
+        y: fields[1],
+        h: Number.isFinite(fields[3]) ? wrap(fields[3]) : null,
+        movementType: MovementType.ABSOLUTE
+      });
+      speed = fields[2] || speed;
+    }
+  }
+
+  if (!loaded.length) throw new Error('No sampled PATH.JERRYIO points were found.');
+  loaded.forEach((point, index) => {
+    if (point.h === null) {
+      const other = loaded[index + 1] || loaded[index - 1] || point;
+      point.h = wrap(Math.atan2(other.x - point.x, other.y - point.y) * 180 / Math.PI);
+    }
+  });
+  restore({
+    name,
+    mode,
+    route,
+    speed,
+    points: loaded,
+    actions: importedActions,
+    scriptCommands: commands
+  });
+  setStatus(`IMPORTED · ${commands.length ? 'SCRIPT' : loaded.length + ' POINTS'}`);
+}
+
+function exportText() {
+  const name = $('name').value.replace(/[^a-z0-9_-]/gi, '-') || 'override-routine';
+  const speed = +$('speed').value || 100;
+  let text =
+    `#BATMAN-AUTON V1\n#AUTON-MODE ${$('mode').value}\n` +
+    `${scriptCommands.length ? '#AUTON-SCRIPT V1\n' : ''}` +
+    `#AUTON-ROUTE ${$('route').value}\n` +
+    `${$('backwards').checked ? '#AUTON-BACKWARDS 1\n' : ''}` +
+    `#PATH-POINTS-START ${name}\n`;
+  // Script routines keep a single start pose. Drive/turn steps stay as
+  // #AUTON-COMMAND lines so the robot executes them as registered steps.
+  const startPoint = points[0] || {x: 0, y: 0, h: 0};
+  const exportPoints = scriptCommands.length ? [startPoint] : resolvedPoints();
+  text += exportPoints
+    .map(point => `${point.x.toFixed(3)},${point.y.toFixed(3)},${speed},${point.h.toFixed(1)}`)
+    .join('\n') + '\n';
+  (scriptCommands.length ? scriptCommands : actions).forEach(action => {
+    text += scriptCommands.length
+      ? `#AUTON-COMMAND ${action.name}${action.value !== '' ? ' ' + action.value : ''}\n`
+      : `#AUTON-ACTION ${action.point} ${action.name}${action.value !== '' ? ' ' + action.value : ''}\n`;
+  });
+  return text +
+    '#PATH.JERRYIO-DATA {"format":"path.jerryio v0.1","note":"Batman Auton Designer Override"}\n';
+}
+
+$('export').onclick = () => {
+  const name = $('name').value.replace(/[^a-z0-9_-]/gi, '-') || 'override-routine';
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([exportText()], {type: 'text/plain'}));
+  link.download = name + '.auton.txt';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  setStatus('EXPORTED');
+};
+$('load').onclick = () => $('fileInput').click();
+$('fileInput').onchange = event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      parseRoutine(reader.result, file.name);
+    } catch (error) {
+      setStatus('IMPORT FAILED');
+      alert(error.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+};
+$('saveLocal').onclick = () => {
+  localStorage.setItem('batman-auton-draft', JSON.stringify(draft()));
+  setStatus('DRAFT SAVED');
+};
+try {
+  const saved = JSON.parse(localStorage.getItem('batman-auton-draft'));
+  if (saved) restore(saved);
+} catch (error) {}
+['name', 'mode', 'route', 'speed'].forEach(id => {
+  $(id).onchange = () => {
+    setStatus('UNSAVED CHANGES');
+    draw();
+  };
+});
+window.addEventListener('error', event => {
+  alert('Page error: ' + (event.message || event.error));
+});
+
+function stripInactiveBranches(text, quadrant) {
+  const lines = text.split(/\r?\n/);
+  const stack = [];
+  const output = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const ifMatch = trimmed.match(/^#if\s+quadrant\s*==\s*(\d+)/);
+    const elifMatch = trimmed.match(/^#elif\s+quadrant\s*==\s*(\d+)/);
+    const elseMatch = trimmed === '#else';
+    const endifMatch = trimmed === '#endif';
+
+    if (ifMatch) {
+      const parentActive = stack.length ? stack[stack.length - 1].active : true;
+      stack.push({active: parentActive && (parseInt(ifMatch[1], 10) === quadrant), seenActive: false, parentActive});
+      if (stack[stack.length - 1].active) stack[stack.length - 1].seenActive = true;
+      continue;
+    }
+    if (elifMatch && stack.length) {
+      const frame = stack[stack.length - 1];
+      const nowActive = frame.parentActive && (parseInt(elifMatch[1], 10) === quadrant) && !frame.seenActive;
+      frame.active = nowActive;
+      if (nowActive) frame.seenActive = true;
+      continue;
+    }
+    if (elseMatch && stack.length) {
+      const frame = stack[stack.length - 1];
+      const nowActive = frame.parentActive && !frame.seenActive;
+      frame.active = nowActive;
+      if (nowActive) frame.seenActive = true;
+      continue;
+    }
+    if (endifMatch && stack.length) {
+      stack.pop();
+      continue;
+    }
+    const active = stack.every(frame => frame.active);
+    if (active) output.push(line);
+  }
+  return output.join('\n');
+}
+
+function applyFieldConfigText(text) {
+  try {
+    const qMatch = text.match(/#define\s+quadrant\s+(\d+)/);
+    const quadrant = qMatch ? parseInt(qMatch[1], 10) : 1;
+    const cleaned = stripInactiveBranches(text, quadrant);
+
+    const get = name => {
+      const m = cleaned.match(new RegExp(name + '\\s*=\\s*([^;]+);'));
+      return m ? m[1].trim() : null;
+    };
+    const evalHeading = expr => {
+      try {
+        const js = expr.replace(/math::TAU/g, '(Math.PI*2)').replace(/math::PI/g, 'Math.PI');
+        return Function('"use strict"; return (' + js + ');')();
+      } catch (e) {
+        return 0;
+      }
+    };
+
+    const parsedFieldLength = parseFloat(get('field_length'));
+    const parsedFieldWidth = parseFloat(get('field_width'));
+    const parsedStartX = parseFloat(get('start_position_x'));
+    const parsedStartY = parseFloat(get('start_position_y'));
+    const fieldLength = Number.isFinite(parsedFieldLength) ? parsedFieldLength : 144;
+    const fieldWidth = Number.isFinite(parsedFieldWidth) ? parsedFieldWidth : 144;
+    const startX = Number.isFinite(parsedStartX) ? parsedStartX : -72;
+    const startY = Number.isFinite(parsedStartY) ? parsedStartY : 0;
+    const headingExpr = get('start_heading');
+    const startHeading = headingExpr ? ((evalHeading(headingExpr) * 180 / Math.PI) + 360) % 360 : 0;
+
+    FIELD = {fieldLength, fieldWidth, startPositionX: startX, startPositionY: startY, startHeading, quadrant};
+    FIELD_HALF = fieldLength / 2;
+    if (points[0]) {
+      points[0].x = startX;
+      points[0].y = startY;
+      points[0].h = startHeading;
+    }
+    const startXInput = $('startX');
+    const startYInput = $('startY');
+    const startHInput = $('startH');
+    if (startXInput) startXInput.value = startX;
+    if (startYInput) startYInput.value = startY;
+    if (startHInput) startHInput.value = Math.round(startHeading);
+    view = {minX: -FIELD_HALF, minY: -FIELD_HALF, size: Math.max(fieldLength, fieldWidth)};
+    manualView = false;
+    draw();
+  } catch (error) {
+    console.warn('Could not parse field_config.hpp.', error);
+  }
+}
+
+async function loadFieldConfig() {
+  try {
+    const response = await fetch('../../include/localization/field_config.hpp');
+    if (!response.ok) throw new Error('Unable to fetch field_config.hpp');
+    const text = await response.text();
+    applyFieldConfigText(text);
+  } catch (error) {
+    console.warn('Could not fetch field_config.hpp automatically. Use the Load field config button or run a local server.', error);
+  }
+}
+
+// Manual fallback for browsers that block fetch() on file:// URLs.
+const loadFieldConfigButton = document.createElement('button');
+loadFieldConfigButton.textContent = 'Load field_config.hpp';
+loadFieldConfigButton.className = 'secondary';
+loadFieldConfigButton.style.width = 'auto';
+loadFieldConfigButton.style.marginLeft = '8px';
+loadFieldConfigButton.onclick = () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.hpp,.h,.txt';
+  input.onchange = event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => applyFieldConfigText(reader.result);
+    reader.readAsText(file);
+  };
+  input.click();
+};
+document.querySelector('.toolbar').appendChild(loadFieldConfigButton);
+
+loadFieldConfig();
+resize();
+</script>
+</html>
