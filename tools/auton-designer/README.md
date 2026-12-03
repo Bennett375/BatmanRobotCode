@@ -1,5 +1,8 @@
 # Batman 3D Autonomous Studio
 
+> The main simulator is now [Main Skills Sim](../../main-skills-sim). This one is
+> for building and playing the robot's `.auton.txt` routines.
+
 This is the project's 3D robot simulator and autonomous editor. It replaces the
 old 2D routine designer and uses the robot's existing `.auton.txt` format for
 imports, exports, and simulator playback.
