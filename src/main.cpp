@@ -608,10 +608,11 @@ void initialize() {
 #else
     auton::AutonRoutine diddler_toggle{
         [] {
-            drivetrain->lemlib_drive_fwd(6);
             drivetrain->lemlib_drive_fwd(-3);
-            drivetrain->lemlib_drive_fwd(6);
+            drivetrain->lemlib_drive_fwd(5);
             drivetrain->lemlib_drive_fwd(-3);
+            drivetrain->lemlib_drive_fwd(5);
+            drivetrain->lemlib_drive_fwd(-5);
         },
     };
 
