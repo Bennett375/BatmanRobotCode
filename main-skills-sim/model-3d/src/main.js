@@ -19,6 +19,7 @@ import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
+  { v: 'v0.72', date: '3 Dec 2026', notes: 'Works without an internet connection. There is a desktop app too: Main Skills Sim.exe, in its own window. F11 fills the screen in the app.' },
   { v: 'v0.71', date: '3 Dec 2026', notes: 'The simulator is called Main Skills Sim. The odometry follows the robot while you drive by hand too, not only during a route.' },
   { v: 'v0.70', date: '3 Dec 2026', notes: 'Route 22 is 1.4 s quicker: 88 points in 57.0 s, and still 88 when every load comes 0.6 s late (it was 50). The turn that goes the long way round is one turn now (turn 90 left 80) and not two; the flippers make their full turn in one move (toggle 4); the robot starts turning toward the Loader a little sooner; two stops end 2 in early. The last stop is 3 in deeper into the Midfield. A turn step can now say which way round and how fast, and a toggle step how many quarter turns.' },
   { v: 'v0.69', date: '3 Dec 2026', notes: 'Route 22 is now the robot code: the Skills routine in VS Code is built from it (229 steps). Route 21 stays in the Route menu as the quicker route with curves. Three changes to route 22. One turn now goes the long way round, so the robot is not left wound up a full circle, which cost 48 points when the inertial sensor read 1 % off. The Toggle flippers turn the other way, and the robot backs onto a Goal with a new step, onto, that reverses until the Goal stops it and so cannot stop short. 88 points in 58.4 s.' },

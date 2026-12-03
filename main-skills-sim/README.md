@@ -4,12 +4,30 @@ The 47874R BATMAN simulator: a 3D model of the team's robot on the VEX V5 Overri
 yourself, press **Auto Skills** to watch it play a Skills route against the 60 second clock, or build a route
 of your own.
 
-It runs on your own computer, in your browser. Nothing is hosted anywhere.
+It runs on your own computer, as a Windows app or in your browser, and needs no internet connection.
 
 The robot program the route is built into is in its own repository:
 https://github.com/KingBear6725/BATMAN-47874R-Skills
 
-## Start it on Windows
+## The Windows app
+
+Double-click **Main Skills Sim.exe**. It is one file and nothing has to be installed. You can copy it to another
+computer or a USB stick by itself.
+
+- **F11** fills the screen, and again goes back.
+- If Windows shows a blue "Windows protected your PC" box, press **More info > Run anyway**. The app is not signed.
+- Next to the `model-3d` folder the app shows the simulator in that folder. On its own it shows the version it
+  was built with, and keeps your saved routes in `Documents\Main Skills Sim\routes`.
+- It needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already have. The app says so if it
+  is missing.
+
+To build the app again after changing the simulator, close it and run this in the folder that holds it:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\build-app.ps1
+```
+
+## In the browser, on Windows
 
 1. On the GitHub page press **Code > Download ZIP** and unzip it (or `git clone` the repository).
 2. Double-click **Start simulator.cmd**.
@@ -21,7 +39,7 @@ the small server in `model-3d\serve.ps1`, which serves this folder to your own c
 
 No Node, Python or anything else has to be installed.
 
-## Start it on a Mac, Linux or a Chromebook
+## In the browser, on a Mac, Linux or a Chromebook
 
 Serve this folder with any local web server. With Python, in a terminal in the folder that holds
 `Start simulator.cmd`:
@@ -37,9 +55,8 @@ Opening `index.html` straight from the disk does not work.
 
 ## What it needs
 
-- **A current browser** (Chrome, Edge or Firefox) on a computer with a graphics card or a recent laptop chip.
-- **An internet connection.** The page loads Three.js and the Rapier physics library from the jsDelivr CDN.
-  Without a connection it stays on "Loading Three.js and physics…".
+- **The app, or a current browser** (Chrome, Edge or Firefox), on a computer with a graphics card or a recent laptop chip.
+- **No internet connection.** Everything it uses is in the folder.
 
 ## Using it
 
@@ -64,7 +81,8 @@ close it.
 Two keys worth knowing: **M** folds the side menu down to its pictures, and **H** hides everything but the
 field. The Keys page lists the rest.
 
-Your choices are kept in your own browser, so they are still there after a reload.
+Your choices are kept on your computer, so they are still there next time. The app and the browser each keep
+their own.
 
 ## The routes
 
@@ -126,9 +144,12 @@ Match. Only the layout changes: the clock and the score are still the Skills one
 
 | Path | |
 |---|---|
-| `Start simulator.cmd` | Starts the server and opens the page (Windows) |
+| `Main Skills Sim.exe` | The Windows app |
+| `Start simulator.cmd` | Starts the server and opens the page in the browser (Windows) |
 | `model-3d/index.html`, `model-3d/src/` | The simulator |
 | `model-3d/serve.ps1` | The small server |
+| `model-3d/vendor/` | Three.js (3D graphics) and Rapier (physics), made by others, with their licences |
 | `model-3d/routes/` | The other routes |
+| `desktop-app/`, `tools/build-app.ps1` | What the app is built from |
 | `model-3d/routes/mine/` | Routes saved from the route editor (made when you first save one) |
 | `robot-copy/static/skills_route.txt` | Route 22, a copy of the file in the robot program |
