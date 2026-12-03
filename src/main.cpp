@@ -611,12 +611,11 @@ void initialize() {
             drivetrain->lemlib_drive_fwd(6);
             drivetrain->lemlib_drive_fwd(-3);
             drivetrain->lemlib_drive_fwd(6);
-            drivetrain->lemlib_drive_fwd(-3);-
+            drivetrain->lemlib_drive_fwd(-3);
         },
-    }
+    };
 
     auton::AutonRoutine routine = diddler_toggle;
-    }
 #endif
     auton_queue = new auton::AutonQueue(routine);
     debug::log::print(use_lemlib_autonomous
