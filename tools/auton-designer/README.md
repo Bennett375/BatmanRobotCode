@@ -57,6 +57,13 @@ the standing-Pin pick-up action. If multiple gamepads are connected, a
 VEX-named controller is preferred. The browser must expose the controller
 through its Gamepad API for these controls to work.
 
+## Find your way around
+
+The menu is down the left side, one button per page. Its top button (or M) folds
+it down to its pictures. The bar across the top holds the score, clock, run
+buttons and the **Run** / **Build** switch, with the status line under it. The
+odometry is at the bottom left. H hides everything over the field.
+
 ## Edit and export
 
 1. Select **Build** and open the **Build auton** page.

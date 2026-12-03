@@ -5,42 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>47874R BATMAN - Override simulator</title>
 <style>
-  :root { --ink:#eef2f8; --dim:#a2afc0; --panel:rgba(16,22,31,.94); --line:rgba(164,180,201,.17); --accent:#f4c84a; --btn:#202a38; --danger:#ff8b7b; }
+  :root { --ink:#f2f4f7; --dim:#a9b3bf; --panel:rgba(17,21,27,.93); --line:rgba(255,255,255,.14); --accent:#f5c518; --btn:#232b35; --danger:#ff8b7b; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:#0d1014; color:var(--ink); font:14px/1.45 "Segoe UI", system-ui, sans-serif; overflow:hidden; }
   canvas#view { position:fixed; inset:0; width:100%; height:100%; display:block; }
 
-  /* Top bar: title and menus on the left, score / timer / run buttons in the middle, version on the right.
-     The field fills the whole window behind it. --bar-h and --strip-h are measured by main.js. */
-  :root { --bar-h:52px; --strip-h:30px; }
-  #bar { position:fixed; top:0; left:0; right:0; z-index:6; display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr); align-items:center; gap:6px 14px; padding:8px 16px; background:linear-gradient(180deg,rgba(20,27,38,.96),rgba(14,19,27,.94)); border-bottom:1px solid var(--line); box-shadow:0 8px 28px rgba(0,0,0,.24); backdrop-filter:blur(16px) saturate(135%); }
-  #bar-left { display:flex; align-items:center; gap:16px; min-width:0; }
-  #bar-right { display:flex; justify-content:flex-end; }
-  #menus { display:flex; flex-wrap:nowrap; gap:3px; }
-  .menu { background:transparent; border-color:transparent; color:var(--dim); padding:7px 10px; white-space:nowrap; font-size:12px; font-weight:600; }
-  .menu:hover, .menu.on { color:var(--ink); background:rgba(255,255,255,.055); border-color:var(--line); }
-  .menu::after { content:" \25BE"; color:#718096; font-size:10px; }
+  /* Layout: a bar across the top (title, score / clock / run buttons, Run / Build switch, version), the status line
+     under it, and the side menu (#rail) down the left edge below both. The field fills the whole window behind them.
+     --top-h (measured by main.js) is where the status line ends; --rail-w is the menu's width, open or folded. */
+  :root { --top-h:90px; --rail-w:176px; }
+  body.rail-closed { --rail-w:54px; }
+  #top-hud { position:fixed; z-index:6; top:0; left:0; right:0; }
+  #bar { position:relative; z-index:1; display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr); align-items:center; gap:6px 14px; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); box-shadow:0 4px 18px rgba(0,0,0,.35); }
+  #bar-right { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+  .menu { background:transparent; border-color:transparent; padding:6px 9px; white-space:nowrap; }
+  .menu::after { content:" \25BE"; color:var(--dim); font-size:11px; }
   .menu.on::after { color:inherit; }
+  /* the run's time gone by, as a line along the bottom of the bar */
+  #timebar { position:absolute; left:0; right:0; bottom:-1px; height:3px; pointer-events:none; }
+  #timebar i { display:block; width:0; height:100%; background:var(--accent); }
+  #timebar.low i { background:#ff6b5e; }
 
-  /* Run / Build mode switch (top right, segmented) */
-  #mode-switch { display:flex; align-items:center; gap:2px; padding:3px; border:1px solid var(--line); border-radius:10px; background:rgba(7,11,17,.42); }
-  #mode-switch .mode { padding:6px 13px; font-size:12px; font-weight:650; color:var(--dim); border:1px solid transparent; border-radius:7px; background:transparent; cursor:pointer; }
-  #mode-switch .mode:hover:not(.on):not(.locked) { color:var(--ink); border-color:rgba(255,255,255,.3); }
-  #mode-switch .mode.on { color:#17130a; background:var(--accent); border-color:var(--accent); box-shadow:0 2px 8px rgba(244,200,74,.24); }
-  #mode-switch .mode.locked { color:rgba(169,179,191,.45); cursor:default; opacity:0.55; }
-  #mode-switch .mode[aria-pressed="true"] { color:#17130a; background:var(--accent); border-color:var(--accent); }
-  #mode-switch .mode:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  /* Run / Build switch */
+  #mode-switch { display:flex; gap:2px; padding:2px; border:1px solid var(--line); border-radius:8px; background:rgba(0,0,0,.25); }
+  #mode-switch .mode { padding:5px 11px; border:0; border-radius:6px; background:transparent; color:var(--dim); font-weight:600; }
+  #mode-switch .mode:hover:not(.on):not(:disabled) { color:var(--ink); background:rgba(255,255,255,.07); }
+  #mode-switch .mode.on { background:var(--accent); color:#17130a; }
 
-  /* Drop-down pages: one open at a time, hung under the bar below its menu */
-  .panel { background:linear-gradient(155deg,rgba(22,30,42,.97),rgba(13,18,26,.97)); border:1px solid var(--line); border-radius:14px; box-shadow:0 18px 48px rgba(0,0,0,.38); backdrop-filter:blur(18px); }
-  .page { position:fixed; z-index:5; top:calc(var(--bar-h) + var(--strip-h) + 8px); left:12px; width:340px; max-width:calc(100vw - 16px); max-height:calc(100vh - var(--bar-h) - var(--strip-h) - 20px); overflow-y:auto; scrollbar-width:thin; }
+  /* Side menu: one button per page, with the page's name beside its picture. The top button folds it down to the
+     pictures alone. */
+  #rail { position:fixed; z-index:5; left:0; top:var(--top-h); bottom:0; width:var(--rail-w); display:flex; flex-direction:column; gap:2px; padding:8px 6px; background:var(--panel); border-right:1px solid var(--line); overflow:hidden auto; scrollbar-width:none; }
+  #rail button { display:flex; align-items:center; gap:11px; flex:none; width:100%; min-height:40px; padding:6px 10px; background:transparent; border-color:transparent; text-align:left; white-space:nowrap; overflow:hidden; font-size:14px; }
+  #rail button:hover:not(:disabled) { background:rgba(255,255,255,.07); }
+  #rail button.on, #rail button.on:hover { background:var(--accent); color:#17130a; }
+  #rail svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #rail .lbl { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+  #rail .lbl small { overflow:hidden; color:var(--dim); font-size:11px; font-weight:400; text-overflow:ellipsis; }
+  #rail button.on .lbl small { color:inherit; opacity:.75; }
+  #rail #rail-fold { color:var(--dim); margin-bottom:4px; }
+  #rail .gap { flex:1; min-height:8px; }
+  body.rail-closed #rail .lbl { display:none; }
+  body.rail-closed #rail button { justify-content:center; padding:6px 0; }
+  body:not(.mode-build) #rail #rail-build { display:none; }
+
+  /* Pages: one open at a time, beside the side menu */
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(0,0,0,.35); }
+  .page { position:fixed; z-index:5; top:calc(var(--top-h) + 8px); left:calc(var(--rail-w) + 8px); width:344px; max-width:calc(100vw - var(--rail-w) - 16px); max-height:calc(100vh - var(--top-h) - 62px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.25) transparent; }
   .page.min { display:none; }
-  .page > header { padding:14px 16px 4px; }
-  .page > header h3 { margin:0; font-size:11px; letter-spacing:.11em; text-transform:uppercase; color:#c0cad8; font-weight:700; }
-  .page > .body { padding:8px 16px 16px; }
-  button { background:linear-gradient(180deg,#263244,#202a38); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:8px 11px; font:inherit; font-size:13px; cursor:pointer; transition:background-color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease; }
-  button:hover:not(:disabled) { border-color:rgba(244,200,74,.65); background:#2b394c; transform:translateY(-1px); }
-  button:active:not(:disabled) { transform:translateY(0); }
+  .page > header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 8px 2px 14px; }
+  .page > header h3 { margin:0; font-size:12px; letter-spacing:.09em; text-transform:uppercase; color:var(--dim); font-weight:600; }
+  .page > header .x { min-height:0; background:transparent; border-color:transparent; color:var(--dim); padding:0 7px 2px; font-size:19px; line-height:1.2; }
+  .page > header .x:hover { color:var(--ink); }
+  .page > .body { padding:6px 14px 14px; }
+  button { background:var(--btn); color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:7px 10px; font:inherit; font-size:13px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
   button:disabled { opacity:.48; cursor:not-allowed; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   button.on { background:var(--accent); color:#17130a; border-color:var(--accent); font-weight:700; }
@@ -51,19 +69,17 @@
   .sub:first-child { margin-top:2px; }
 
   #title { white-space:nowrap; line-height:1.2; }
-  #title b { color:var(--accent); letter-spacing:.07em; font-size:14px; font-weight:800; }
-  #title span { display:block; color:#8998ab; font-size:10px; letter-spacing:.025em; }
+  #title b { color:var(--accent); letter-spacing:.04em; font-size:15px; }
+  #title span { display:block; color:var(--dim); font-size:11px; }
 
   /* score, timer and the two run buttons */
-  #hud { display:flex; align-items:center; gap:7px; white-space:nowrap; }
-  #hud .num { font-size:23px; font-weight:750; line-height:1; font-variant-numeric:tabular-nums; }
-  #hud .cap { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
-  #hud .cell { text-align:center; min-width:58px; padding:4px 8px; border:1px solid rgba(164,180,201,.12); border-radius:9px; background:rgba(5,9,15,.3); }
-  #hud button { padding:8px 12px; font-weight:650; min-width:96px; }
-  #btn-run-route { background:var(--accent); color:#17130a; border-color:var(--accent); font-weight:750; }
-  #btn-run-route:hover:not(:disabled) { background:#ffda70; border-color:#ffda70; }
-  #btn-run-route.on { background:rgba(255,139,123,.13); color:#ffc0b7; border-color:rgba(255,139,123,.5); }
-  #score { color:#f4c84a; }
+  #hud { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+  #hud .num { font-size:26px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  #hud .cap { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  #hud .cell { text-align:center; min-width:52px; }
+  #hud .cell.time { min-width:92px; }
+  #hud button { padding:7px 12px; font-weight:600; min-width:96px; }
+  #score { color:var(--accent); }
   #timer.low { color:#ff6b5e; }
 
   /* version */
@@ -110,31 +126,31 @@
   #build-body { display:grid; gap:9px; }
   .build-card { min-width:0; padding:12px; border:1px solid rgba(164,180,201,.15); border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(4,8,14,.22)); }
   .build-card-heading { display:flex; align-items:center; gap:9px; margin-bottom:10px; }
-  .build-step { display:grid; place-items:center; width:27px; height:27px; flex:none; border:1px solid rgba(244,200,74,.3); border-radius:8px; background:rgba(244,200,74,.09); color:var(--accent); font-size:10px; font-weight:800; letter-spacing:.04em; }
+  .build-step { display:grid; place-items:center; width:27px; height:27px; flex:none; border:1px solid rgba(244,200,74,.3); border-radius:8px; background:rgba(244,200,74,.09); color:var(--accent); font-size:11px; font-weight:800; letter-spacing:.04em; }
   .build-card h4 { margin:0; color:var(--ink); font-size:13px; font-weight:700; letter-spacing:.01em; }
   .build-card-heading p, .build-record-heading p, .build-library-heading p { margin:2px 0 0; color:var(--dim); font-size:11px; line-height:1.35; }
   .build-mode-options { display:grid; gap:6px; }
   .build-mode { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:9px; width:100%; min-height:54px; padding:8px; text-align:left; background:rgba(5,9,15,.34); border-color:rgba(164,180,201,.14); }
   .build-mode.selected { background:rgba(244,200,74,.085); border-color:rgba(244,200,74,.55); box-shadow:inset 2px 0 var(--accent); }
   .build-mode:disabled { opacity:.78; }
-  .build-mode-icon { display:grid; place-items:center; width:32px; height:32px; border:1px solid rgba(244,200,74,.25); border-radius:8px; background:rgba(244,200,74,.08); color:var(--accent); font-size:8px; font-weight:800; letter-spacing:.04em; }
+  .build-mode-icon { display:grid; place-items:center; width:32px; height:32px; border:1px solid rgba(244,200,74,.25); border-radius:8px; background:rgba(244,200,74,.08); color:var(--accent); font-size:10px; font-weight:800; letter-spacing:.04em; }
   .build-mode-icon.record { position:relative; }
   .build-mode-icon.record::before { content:""; width:9px; height:9px; border-radius:50%; background:#ff756c; box-shadow:0 0 9px rgba(255,117,108,.38); }
   .build-mode strong, .build-mode small { display:block; }
   .build-mode strong { font-size:12px; }
-  .build-mode small { margin-top:2px; color:var(--dim); font-size:10px; font-weight:400; white-space:normal; }
+  .build-mode small { margin-top:2px; color:var(--dim); font-size:11px; font-weight:400; white-space:normal; }
   .build-summary { display:grid; gap:9px; padding:11px 12px; border:1px solid rgba(86,205,232,.23); border-left:3px solid #56cde8; border-radius:10px; background:rgba(12,28,37,.55); }
   .build-summary-name { display:grid; gap:2px; min-width:0; }
-  .build-summary-name > span { color:#8ca9b5; font-size:9px; font-weight:700; letter-spacing:.12em; }
+  .build-summary-name > span { color:#8ca9b5; font-size:11px; font-weight:700; letter-spacing:.12em; }
   .build-summary-name > strong { overflow:hidden; color:var(--ink); font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
   .build-summary-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .build-summary-stats > div { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:0 5px; padding-top:7px; border-top:1px solid rgba(164,180,201,.12); }
   .build-summary-stats strong { color:#dff7ff; font-size:14px; font-variant-numeric:tabular-nums; }
-  .build-summary-stats strong small { color:#9ab7c1; font-size:10px; font-weight:500; }
-  .build-summary-stats span { align-self:center; color:var(--dim); font-size:10px; }
+  .build-summary-stats strong small { color:#9ab7c1; font-size:11px; font-weight:500; }
+  .build-summary-stats span { align-self:center; color:var(--dim); font-size:11px; }
   .build-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .build-field { display:grid; gap:5px; min-width:0; color:#b9c5d4; font-size:10px; font-weight:650; }
-  .build-field > span { color:#96a5b7; font-size:10px; font-weight:500; }
+  .build-field { display:grid; gap:5px; min-width:0; color:#b9c5d4; font-size:11px; font-weight:650; }
+  .build-field > span { color:#96a5b7; font-size:11px; font-weight:500; }
   .build-field select, .build-field input[type=number] { width:100%; min-width:0; min-height:34px; padding:6px 8px; border:1px solid rgba(164,180,201,.2); border-radius:7px; background:#0c1118; color:var(--ink); font:inherit; font-size:12px; }
   .build-speed { grid-column:1 / -1; grid-template-columns:minmax(0,1fr) 92px; align-items:center; }
   .build-speed > span { justify-self:end; grid-column:1; grid-row:2; color:#8392a5; }
@@ -146,10 +162,10 @@
   .build-primary { border-color:rgba(244,200,74,.5); background:linear-gradient(180deg,#f5d166,#e8b934); color:#19160d; font-weight:750; }
   .build-primary:hover:not(:disabled) { background:#ffda70; color:#17130a; }
   .build-preview { width:100%; margin-top:6px; }
-  .build-help { margin:8px 0 0; color:#8e9bac; font-size:10px; line-height:1.45; }
+  .build-help { margin:8px 0 0; color:#8e9bac; font-size:11px; line-height:1.45; }
   .build-record-panel { border-color:rgba(255,117,108,.24); }
   .build-record-heading, .build-library-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px; }
-  .build-record-state { flex:none; padding:4px 7px; border:1px solid rgba(164,180,201,.15); border-radius:999px; background:rgba(5,9,15,.38); color:var(--dim); font-size:9px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+  .build-record-state { flex:none; padding:4px 7px; border:1px solid rgba(164,180,201,.15); border-radius:999px; background:rgba(5,9,15,.38); color:var(--dim); font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
   .build-record-state::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#8491a0; vertical-align:1px; }
   .build-record-state.live { border-color:rgba(255,117,108,.38); color:#ffc0b7; }
   .build-record-state.live::before { background:#ff756c; box-shadow:0 0 8px rgba(255,117,108,.5); }
@@ -157,16 +173,16 @@
   .build-stop:hover:not(:disabled) { background:rgba(145,48,53,.55); }
   .build-interval { grid-template-columns:1fr auto; align-items:center; margin-top:10px; }
   .build-interval input { grid-column:1 / -1; width:100%; }
-  .build-record-meta { margin-top:7px; color:#9aa8b8; font-size:10px; line-height:1.45; }
+  .build-record-meta { margin-top:7px; color:#9aa8b8; font-size:11px; line-height:1.45; }
   .build-record-meta strong { color:var(--accent); font-size:12px; font-variant-numeric:tabular-nums; }
   .build-record-meta > span { padding:0 3px; color:#607084; }
-  .build-library-heading button { padding:5px 9px; font-size:10px; }
+  .build-library-heading button { padding:5px 9px; font-size:11px; }
   .build-library-heading > div { min-width:0; }
-  .build-clear { width:100%; margin-top:6px; padding:6px 8px; border-color:transparent; background:transparent; color:#a0aaba; font-size:10px; }
+  .build-clear { width:100%; margin-top:6px; padding:6px 8px; border-color:transparent; background:transparent; color:#a0aaba; font-size:11px; }
   .build-clear:hover:not(:disabled) { border-color:rgba(255,117,108,.3); background:rgba(255,117,108,.07); color:#ffc0b7; }
   .build-status { min-height:14px; color:#a8b6c6; font-size:11px; }
   /* status line: a thin strip under the bar, always in view */
-  #status-line { position:fixed; z-index:4; left:0; right:0; top:var(--bar-h); padding:6px 16px; background:rgba(12,17,25,.86); border-bottom:1px solid rgba(164,180,201,.12); color:#c1cad6; font-size:12px; line-height:1.45; min-height:30px; max-height:4.6em; overflow:hidden; backdrop-filter:blur(12px); }
+  #status-line { padding:5px 14px; background:rgba(13,16,20,.86); border-bottom:1px solid var(--line); font-size:13px; line-height:1.45; min-height:30px; max-height:4.6em; overflow:hidden; }
   #status-line b { color:var(--accent); }
   .keys { display:grid; grid-template-columns:auto 1fr; gap:5px 10px; font-size:13px; color:var(--dim); align-items:center; }
   .controller-status { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:rgba(5,9,15,.3); color:var(--dim); font-size:12px; }
@@ -182,48 +198,27 @@
   .note { color:var(--dim); font-size:12px; margin-top:8px; }
 
   #status { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:var(--dim); font-size:15px; text-align:center; }
-  #odo-hud { position:fixed; left:14px; bottom:14px; z-index:4; pointer-events:none; background:rgba(12,17,25,.88); border:1px solid rgba(115,204,226,.2); border-left:3px solid #56cde8; border-radius:10px; padding:8px 12px; font-size:11px; color:#c4cfdd; font-variant-numeric:tabular-nums; box-shadow:0 8px 24px rgba(0,0,0,.2); backdrop-filter:blur(8px); }
+  #odo-hud { position:fixed; left:calc(var(--rail-w) + 12px); bottom:12px; z-index:4; max-width:calc(100vw - var(--rail-w) - 24px); pointer-events:none; background:rgba(12,14,18,.84); border:1px solid #2a3140; border-left:3px solid #39d0ff; border-radius:8px; padding:6px 10px; font-size:12px; color:#cfd6e4; font-variant-numeric:tabular-nums; }
   #odo-hud b { color:#fff; } body.clean #odo-hud { display:none; }
-  body.clean #bar, body.clean #status-line, body.clean .page { display:none !important; }
-  /* narrow window: the menus drop to a second row of the bar so nothing is cut off */
-  @media (max-width: 1480px) {
+  body.clean #top-hud, body.clean .page, body.clean #rail { display:none !important; }
+  @media (max-width: 1000px) {
     #bar { grid-template-columns:auto 1fr auto; }
-    #bar-left { display:contents; }
-    #title { grid-row:1; grid-column:1; }
-    #hud { grid-row:1; grid-column:2; justify-self:center; }
-    #bar-right { grid-row:1; grid-column:3; }
-    #menus { grid-row:2; grid-column:1 / -1; flex-wrap:wrap; }
+    #hud { justify-self:center; }
     #title span { display:none; }
   }
-  @media (max-width: 880px) {
-    #bar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto; }
-    #title { grid-row:1; grid-column:1; }
-    #bar-right { grid-row:1; grid-column:2; }
-    #hud { grid-row:2; grid-column:1 / -1; justify-self:stretch; justify-content:space-between; min-width:0; }
-    #menus { grid-row:3; grid-column:1 / -1; width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
-    #hud .cell { flex:0 0 58px; }
-    #hud button { flex:1 1 0; min-width:0; }
-  }
-  @media (max-width: 640px) {
-    #bar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto; padding:6px 9px; gap:5px 8px; }
-    #title { grid-row:1; grid-column:1; }
-    #title b { font-size:12px; }
-    #bar-right { grid-row:1; grid-column:2; gap:2px; }
-    #hud { grid-row:2; grid-column:1 / -1; justify-self:stretch; justify-content:space-between; gap:4px; flex-wrap:nowrap; min-width:0; }
-    #hud .num { font-size:19px; }
-    #hud .cell { flex:0 0 42px; min-width:42px; padding:3px 5px; }
-    #hud .cell:nth-child(2) { flex-basis:68px; }
-    #hud .cap { white-space:nowrap; }
-    #hud button { flex:1 1 0; min-width:0; padding:6px 4px; font-size:10px; line-height:1.15; white-space:normal; }
-    #menus { grid-row:3; grid-column:1 / -1; width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
-    #mode-switch .mode { padding:6px 8px; }
-    .menu { padding:6px 8px; }
+  /* too narrow for one row: the score, clock and run buttons go under the title */
+  @media (max-width: 740px) {
+    #bar { grid-template-columns:1fr auto; padding:6px 9px; }
+    #hud { grid-row:2; grid-column:1 / -1; justify-self:stretch; gap:6px; }
+    #hud .num { font-size:20px; }
+    #hud .cell { min-width:44px; } #hud .cell.time { min-width:84px; }
+    #hud button { flex:1; min-width:0; padding:6px 8px; }
+    #title b { font-size:13px; }
     .routine-entry.run-enabled { grid-template-columns:minmax(0,1fr) auto; }
     .routine-entry.run-enabled .routine-entry-open { grid-column:1 / -1; }
   }
   @media (pointer: coarse) {
     button { min-height:44px; }
-    .menu { min-height:40px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
@@ -244,38 +239,54 @@
 <div id="status">Loading Three.js and physics…</div>
 <div id="odo-hud" hidden></div>
 
-<!-- Top bar: title and menus, then score / timer / run buttons in the middle, version on the right -->
-<header id="bar">
-  <div id="bar-left">
+<!-- Top bar: title, score / timer / run buttons in the middle, Run / Build switch and version on the right.
+     The status line under it is always in view, also with every page closed. -->
+<div id="top-hud">
+  <header id="bar">
     <div id="title"><b>47874R BATMAN</b><span>Robot One · VEX V5 Override field, 1:1</span></div>
-    <nav id="menus" aria-label="Pages">
-      <button class="menu" data-page="p-controls">Controls</button>
-      <button class="menu" data-page="p-views">View</button>
-      <button class="menu" data-page="p-score">Score</button>
-      <button class="menu" data-page="p-keys">Keys</button>
-      <button class="menu" data-page="p-route">Route</button>
-      <button class="menu" data-page="p-measure">Measurements</button>
-      <button class="menu" data-page="p-settings">Settings</button>
-    </nav>
-  </div>
-  <div id="hud">
-    <div class="cell"><div id="score" class="num">0</div><div class="cap">points</div></div>
-    <div class="cell"><div id="timer" class="num">1:00</div><div id="run-state" class="cap">not running</div></div>
-    <button id="btn-run" title="Resets the field and starts the 60 second clock; you drive">Free run</button>
-    <button id="btn-run-route" aria-pressed="false" title="Reset the field and run the selected robot route with the 60 second clock">Run route</button>
-    <button id="btn-routine-library" title="Browse, open, or run a saved simulator routine">Routine library</button>
-  </div>
-  <div id="bar-right">
-    <div id="mode-switch" role="group" aria-label="Mode">
-      <button id="btn-mode-run" class="mode on">Run</button>
-      <button id="btn-mode-build" class="mode">Build</button>
+    <div id="hud">
+      <div class="cell"><div id="score" class="num">0</div><div class="cap">points</div></div>
+      <div class="cell time"><div id="timer" class="num">1:00</div><div id="run-state" class="cap">not running</div></div>
+      <button id="btn-run" title="Resets the field and starts the 60 second clock; you drive">Free run</button>
+      <button id="btn-run-route" aria-pressed="false" title="Reset the field and run the selected robot route with the 60 second clock">Run route</button>
     </div>
-    <button class="menu" data-page="p-version" id="btn-version" title="Version history">v0.59</button>
-  </div>
-</header>
+    <div id="bar-right">
+      <div id="mode-switch" role="group" aria-label="Mode">
+        <button id="btn-mode-run" class="mode on" title="Drive the robot or run a routine">Run</button>
+        <button id="btn-mode-build" class="mode" title="Build an autonomous routine on the field">Build</button>
+      </div>
+      <button class="menu" data-page="p-version" id="btn-version" title="Version history">v0.60</button>
+    </div>
+    <div id="timebar"><i></i></div>
+  </header>
+  <div id="status-line">Ready.</div>
+</div>
 
-<!-- Status line: always in view, also with every page closed -->
-<div id="status-line">Ready.</div>
+<!-- Side menu: opens the pages. Each button is a picture and the page's name; the top one folds the names away. -->
+<nav id="rail" aria-label="Menu">
+  <button id="rail-fold" title="Fold the menu down to its pictures, or open it out again (M)" aria-label="Fold or open the menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Menu</span></button>
+  <button id="rail-build" data-page="p-build" aria-label="Build auton" title="Build auton: waypoints, recording, export">
+    <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg><span class="lbl">Build auton</span></button>
+  <button data-page="p-route" aria-label="Route" title="Route: pick the robot routine that Run route plays">
+    <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><span class="lbl">Route<small id="rail-route"></small></span></button>
+  <button id="btn-routine-library" aria-label="Routine library" title="Routine library: browse, open, or run a saved simulator routine">
+    <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM8 4h4v16H8z"/><path d="M13.5 5.2l3.8-1 4.1 15-3.8 1z"/></svg><span class="lbl">Routine library</span></button>
+  <button data-page="p-controls" aria-label="Controls" title="Controls: lift, claw, scoring presets, intake, match loads">
+    <svg viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span class="lbl">Controls</span></button>
+  <button data-page="p-score" aria-label="Score" title="Score: the points, Goal by Goal and Toggle by Toggle">
+    <svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.9 6.2.8-4.5 4.4 1.1 6.4L12 17.5l-5.6 3 1.1-6.4L3 9.7l6.2-.8z"/></svg><span class="lbl">Score</span></button>
+  <button data-page="p-views" aria-label="View" title="View: camera angles, and what is drawn">
+    <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="lbl">View</span></button>
+  <button data-page="p-keys" aria-label="Keys" title="Keys: what the controller and the keyboard do">
+    <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span class="lbl">Keys</span></button>
+  <button data-page="p-measure" aria-label="Measurements" title="Measurements: the sizes of the model, in inches">
+    <svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7.5 12.5l2 2M10.5 9.5l2 2M13.5 6.5l2 2"/></svg><span class="lbl">Measurements</span></button>
+  <button data-page="p-settings" aria-label="Settings" title="Settings: picture, lighting, background, sound, robot model">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="lbl">Settings</span></button>
+  <div class="gap"></div>
+  <button id="rail-reset" aria-label="Reset field" title="Puts the field and the robot back as they were at the start">
+    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="lbl">Reset field</span></button>
+</nav>
 
 <!-- Pages: one per menu, only one open at a time (main.js) -->
 <div id="pages">
@@ -393,7 +404,7 @@
   </section>
 
   <section class="panel page min" id="p-keys">
-    <header><h3>Controls</h3></header>
+    <header><h3>Controller and keys</h3></header>
     <div class="body">
       <div class="sub">VEX controller</div>
       <div id="gamepad-status" class="controller-status" role="status" aria-live="polite" data-connected="false">No controller detected</div>
@@ -420,7 +431,8 @@
         <span><kbd>1</kbd> <kbd>3</kbd>–<kbd>5</kbd></span><span>intake pose; Goal presets that set the height for the real stack</span>
         <span><kbd>[</kbd> <kbd>]</kbd></span><span>nudge the preset one step down / up</span>
         <span><kbd>X</kbd></span><span>spin the flippers half a turn: one face on a Toggle in reach</span>
-        <span><kbd>H</kbd></span><span>hide / show the top bar, status line and open page</span>
+        <span><kbd>M</kbd></span><span>fold the side menu down to its pictures / open it out</span>
+        <span><kbd>H</kbd></span><span>hide / show the top bar, side menu, status line and open page</span>
         <span><kbd>Esc</kbd></span><span>close the open page</span>
       </div>
       <div class="note">Drag to orbit, wheel to zoom, right-drag to pan.</div>

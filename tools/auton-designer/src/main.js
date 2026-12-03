@@ -20,6 +20,7 @@ import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
+  { v: 'v0.60', date: '3 Dec 2026', notes: 'The menu is down the left side: a picture for each page, with its name beside it or folded away (M). Pages open beside the menu and have their own close button. The top bar keeps the score, clock, run buttons and the Run / Build switch, and a line along it fills as the time goes. In Build mode the field moves over so the page does not cover it. Fixed: the odometry is right from the moment the page opens, not only after the first reset, and it follows the robot while you drive by hand, not only during a route. Going from Build back to Run resets the field so the robot can be driven straight away.' },
   { v: 'v0.59', date: '29 Nov 2026', notes: 'Route 20 settled after more than 100 test runs: it keeps the three time-savers that proved reliable and drops three that lost a Pin about one run in four. 88 points in 53.6 s, and still 88 when every load comes a second late. A sixth load for 98 points fits on a clean run but not reliably, so it is left out. New route steps deadline and resume skip a stretch of the route when the run is behind time.' },
   { v: 'v0.58', date: '29 Nov 2026', notes: 'Route 20, in the Route menu: route 17 made quicker. Fewer stops to turn, the lift rises while the robot drives, and the lane to the second stack is one sweep. 88 points in 52.3 s, 4.5 s faster than route 17, and it still scores 88 when every load comes a full second late.' },
   { v: 'v0.57', date: '29 Nov 2026', notes: 'At the Loader the robot now waits until the load is inside the intake instead of a fixed 2.3 s, and on the second-Goal visits the claw lifts a little later so the load has time to arrive. 88 points in 56.8 s, and all 10 error tests keep 88 for the first time, including loads that come 0.6 s late.' },
@@ -208,34 +209,37 @@ const limits = new THREE.Group(); limits.visible = false; scene.add(limits);
 // ---------- panels: minimise buttons, version list ----------
 let settings = null;      // the Settings page (settings.js), set up once the renderer and the page exist
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
-// Each menu on the top bar opens one page. Only one page is open at a time; the same menu again, or Esc, closes
-// it. A closed page carries the class `min` (the score and measurement tables are only filled in while shown).
-// Nothing else closes a page, so it stays open while driving.
+// Each button on the side menu opens one page beside it. Only one page is open at a time; the same button again,
+// the page's own close button, or Esc closes it. A closed page carries the class `min` (the score and measurement
+// tables are only filled in while shown). Nothing else closes a page, so it stays open while driving.
 const pages = [...document.querySelectorAll('section.page')], menus = [...document.querySelectorAll('[data-page]')];
 let openPage = null;
 function placePage() {
-  // the bar and status strip are measured, because the bar is two rows tall in a narrow window
-  const bar = $('bar').getBoundingClientRect(), strip = $('status-line').getBoundingClientRect();
-  document.documentElement.style.setProperty('--bar-h', bar.height + 'px');
-  document.documentElement.style.setProperty('--strip-h', strip.height + 'px');
-  const p = openPage && $(openPage), btn = menus.find((b) => b.dataset.page === openPage);
-  if (!p || !btn) return;
-  const r = btn.getBoundingClientRect(), w = p.offsetWidth || 340;
-  // under its menu: lined up with the menu's left edge, or its right edge for a menu on the right of the bar
-  const left = r.left + w > window.innerWidth - 8 ? r.right - w : r.left;
-  p.style.left = Math.max(8, Math.min(left, window.innerWidth - w - 8)) + 'px';
+  // pages start under the top bar and status line, whose height changes with the text and the window
+  document.documentElement.style.setProperty('--top-h', $('top-hud').getBoundingClientRect().bottom + 'px');
 }
 function showPage(id) {
   openPage = id && id !== openPage ? id : null;
   for (const p of pages) p.classList.toggle('min', p.id !== openPage);
   for (const b of menus) { const on = b.dataset.page === openPage; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); }
-  placePage();
+  placePage(); resize();
   if (openPage === 'p-measure') refreshMeasure();
   if (openPage === 'p-score') refreshScore();
 }
 for (const b of menus) { b.setAttribute('aria-expanded', 'false'); b.addEventListener('click', () => showPage(b.dataset.page)); }
 window.addEventListener('resize', placePage);
-new ResizeObserver(placePage).observe($('bar')); new ResizeObserver(placePage).observe($('status-line'));
+new ResizeObserver(placePage).observe($('top-hud'));
+for (const p of pages) {
+  const x = document.createElement('button');
+  x.className = 'x'; x.type = 'button'; x.textContent = '\u00d7'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close');
+  x.addEventListener('click', () => showPage(null));
+  p.querySelector('header').append(x);
+}
+// The side menu folds down to its pictures. The choice is kept; a narrow window starts folded.
+function foldRail(closed) { document.body.classList.toggle('rail-closed', closed); store.set('hud:rail', closed ? 'closed' : 'open'); resize(); }
+document.body.classList.toggle('rail-closed', (store.get('hud:rail') ?? (window.innerWidth < 900 ? 'closed' : 'open')) === 'closed');
+$('rail-fold').addEventListener('click', () => foldRail(!document.body.classList.contains('rail-closed')));
+$('rail-reset').addEventListener('click', () => $('btn-reset').click());
 // A button that has just been clicked would keep the keyboard focus, and Space (the Score key) would then press
 // it again. Every button gives the focus back, so driving keys work the same with a page open.
 document.addEventListener('click', (e) => { e.target.closest?.('button')?.blur(); });
@@ -519,7 +523,8 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (!keys.has(k) && macroKeys[k] && !run.over && !auto.active) macros[macroKeys[k]]();
   keys.add(k);
-  if (k === 'h') document.body.classList.toggle('clean');   // hide / show the top bar, status line and open page
+  if (k === 'h') { document.body.classList.toggle('clean'); resize(); }   // hide / show everything over the field
+  if (k === 'm' && !e.repeat) foldRail(!document.body.classList.contains('rail-closed'));   // side menu: pictures only / with names
   if (k === 'escape' && openPage) showPage(null);
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
@@ -867,6 +872,8 @@ function showRun() {
   const s = Math.ceil(run.t - 1e-6);
   $('timer').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   $('timer').classList.toggle('low', run.active && run.t <= 10);
+  $('timebar').firstElementChild.style.width = (run.active || run.over ? Math.max(0, Math.min(1, 1 - run.t / 60)) * 100 : 0) + '%';
+  $('timebar').classList.toggle('low', run.active && run.t <= 10);
   // Only one run mode is active at a time. The active control becomes its matching Stop action.
   const free = run.active && !auto.active;
   if (run.active) run.last = auto.active ? 'Robot route' : 'Free run';
@@ -986,7 +993,7 @@ function refreshStatus() {
   else if (robot.state.intake > 0 && (robot.state.clawDeg >= 8 || robot.state.liftDeg > 150)) parts.push('Claw or lift is up, so the floor intake cannot feed it. <kbd>1</kbd> for the intake pose.');
   const ref = physics?.refused();
   if (ref && performance.now() - ref.t < 2500) parts.push('That Cup has a Pin in it and the robot already holds a Pin (one Pin and one Cup at a time, SG6).');
-  $('status-line').innerHTML = parts.join(' &nbsp;·&nbsp; ') || 'Ready.';
+  $('status-line').innerHTML = parts.join('&nbsp;&nbsp;· ') || 'Ready.';
 }
 
 // ---------- physics (loaded separately so the model still renders if the engine cannot be fetched) ----------
@@ -995,6 +1002,7 @@ $('btn-tip').addEventListener('click', (e) => { if (physics) { physics.tipping =
 import('./physics.js').then(async (mod) => {
   physics = await mod.createPhysics({ field, objects, robot, pose });
   physics.resetRobot(START.x, START.y, START.heading);
+  odoReset(pose);          // again, now that the physics says which point the robot turns about
   givePreload();
   statusEl.textContent = '';
 }).catch((err) => {
@@ -1020,6 +1028,7 @@ function pickRoute(id, { remember = true } = {}) {
   return readRoute();
 }
 function showRoutePicks() {
+  $('rail-route').textContent = routePick.label;      // the side menu names the route that is picked
   const box = $('route-picks'); box.innerHTML = '';
   for (const r of ROUTES) {
     const b = document.createElement('button');
@@ -1322,9 +1331,9 @@ function showRouteStep() {
   if (auto.active) document.querySelector('#route-list li.now')?.scrollIntoView({ block: 'nearest' });
 }
 function stepRoute(dt) {
+  odoStep();                                                         // all the time, also while driving by hand
   if (!auto.active || !physics) return;
   if (run.over) { stopRoute(); return; }
-  odoStep();
   for (let guard = 0; auto.active && guard < 30; guard++) {          // steps that take no time chain within one tick
     if (!auto.st) {
       auto.i++;
@@ -2357,6 +2366,7 @@ function applyModeSwitchUI() {
   else { runBtn.classList.remove('on'); runBtn.classList.add('locked'); }
   if (!runOn) { buildBtn.classList.add('on'); buildBtn.classList.remove('locked'); }
   else { buildBtn.classList.remove('on'); buildBtn.classList.add('locked'); }
+  document.body.classList.toggle('mode-build', !runOn);      // shows the Build auton page's own button on the side menu
   runBtn.setAttribute('aria-pressed', String(runOn));
   buildBtn.setAttribute('aria-pressed', String(!runOn));
   runBtn.disabled = build.lockSwitch && !runOn;
@@ -2370,7 +2380,7 @@ $('btn-mode-run').addEventListener('click', () => {
   if (build.lockSwitch || build.appMode === 'run') return;
   build.setAppMode('run');
   showPage(null);                        // close the Build page
-  build.stopFollow();
+  resetAll();                            // stops a preview and leaves the robot at the start, ready to drive
   applyModeSwitchUI();
   say('Run mode — driving enabled.', 3);
 });
@@ -2407,6 +2417,11 @@ $('btn-ao').addEventListener('click', (e) => { if (!composer) return; useAO = !u
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  // The side menu covers the left edge, so the picture is centred on what it leaves free, not on the window.
+  // The Build auton page counts too, where there is room, because waypoints are clicked on the field beside it.
+  let covered = document.body.classList.contains('clean') ? 0 : $('rail').getBoundingClientRect().width;
+  if (covered && openPage === 'p-build' && w >= 1000) covered = $('p-build').getBoundingClientRect().right;
+  if (covered) camera.setViewOffset(w, h, -covered / 2, 0, w, h); else camera.clearViewOffset();
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
 }
 window.addEventListener('resize', resize); resize();
@@ -2414,6 +2429,7 @@ window.addEventListener('resize', resize); resize();
 // applyPixelRatio, which also resizes the ambient-occlusion buffers.
 settings = initSettings({ scene, renderer, lights: { key, fill, hemi }, field, store, say,
   applyPixelRatio: (ratio) => { renderer.setPixelRatio(ratio); resize(); } });
+odoReset(pose);                          // the odometry starts where the robot is, also before the first reset
 refreshMeasure(); showMech(); showRun();
 statusEl.textContent = '';
 
