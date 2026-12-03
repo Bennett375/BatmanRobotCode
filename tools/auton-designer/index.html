@@ -1,1414 +1,475 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Batman Auton Designer — Override</title>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>47874R BATMAN - Override simulator</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#09111f;color:#edf3ff;font:14px Inter,ui-sans-serif,system-ui,sans-serif;display:grid;grid-template-columns:minmax(620px,1fr) 372px;height:100vh;letter-spacing:.01em}.field{position:relative;min-width:0;background:radial-gradient(circle at 50% 45%,#263a55,#121f33 62%,#0b1424)}.top{position:absolute;z-index:2;left:22px;right:22px;top:18px;display:flex;align-items:center;justify-content:space-between;background:#0d1728e8;border:1px solid #304664;box-shadow:0 12px 34px #0006;padding:12px 15px;border-radius:12px;backdrop-filter:blur(12px)}.brand{display:flex;gap:10px;align-items:center}.brandmark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#62d8ff,#7c68ff);color:#09111f;font-weight:900}.top strong{font-size:15px}.hint{opacity:.64;margin-top:3px;font-size:12px}.status{font-size:11px;font-weight:700;color:#78efb4;background:#15372e;padding:5px 8px;border-radius:20px}canvas{width:100%;height:100%;display:block;touch-action:none}.mouse-overlay{position:absolute;pointer-events:none;font:11px ui-monospace,monospace;color:#eaf2ff;background:#0d1728cc;padding:2px 6px;border-radius:4px;border:1px solid #304664;transform:translate(14px,14px);white-space:nowrap;z-index:3;display:none}aside{border-left:1px solid #283c58;padding:18px;overflow:auto;background:#0d1727}h2{font-size:18px;margin:0 0 3px}.subtitle{font-size:12px;color:#92a5c2;margin:0 0 16px}.section{border:1px solid #273c59;background:#111e31;border-radius:10px;padding:12px;margin:11px 0}.section h3{font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#86a4cb;margin:0 0 5px}label{display:block;font-size:12px;font-weight:700;color:#c6d5ec;margin:11px 0 5px}select,input,button{font:inherit;border-radius:7px;border:1px solid #334d70;background:#192a43;color:#edf3ff;padding:9px;width:100%}select:focus,input:focus{outline:2px solid #4ab9ed;border-color:transparent}button{cursor:pointer;background:linear-gradient(135deg,#168fd2,#5365e8);border:0;font-weight:750;margin-top:8px;box-shadow:0 5px 12px #0004}button:hover{filter:brightness(1.12)}button.secondary{background:#253851;color:#cedbf0}.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.selected{padding:10px;background:#0b1626;border:1px solid #253a57;border-radius:7px;line-height:1.6;color:#cfe0f8;font-family:ui-monospace,monospace;font-size:12px}.actions{padding:0;margin:8px 0;list-style:none;max-height:140px;overflow:auto}.actions li{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:#0d192a;margin-bottom:4px;border-radius:5px}.actions li.active{outline:1px solid #ffca3a;background:#18273b}.actions button{width:auto;margin:0;padding:2px 8px;background:#81384c;box-shadow:none}.foot{font-size:12px;color:#91a4c1;line-height:1.5}.file{display:none}.legend{position:absolute;bottom:18px;left:22px;z-index:2;background:#0d1728d9;border:1px solid #304664;border-radius:8px;padding:8px 11px;font-size:11px;color:#bdcce3}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 5px 0 10px}.dot:first-child{margin-left:0}.green{background:#35d07f}.orange{background:#ff9f43}.blue{background:#55c8ff}.purple{background:#a855f7}
-.sim-controls{position:absolute;left:22px;right:22px;bottom:18px;z-index:2;display:flex;gap:8px;align-items:center;background:#0d1728e8;border:1px solid #304664;border-radius:8px;padding:8px 10px;backdrop-filter:blur(12px)}.sim-controls button{width:auto;margin:0;padding:6px 10px}.sim-controls input[type=range]{flex:1;margin:0}.sim-telemetry{font:11px ui-monospace,monospace;color:#cfe0f8;white-space:nowrap}</style>
-<main class="field"><div id="mouseOverlay" class="mouse-overlay"></div><div class="top"><div class="brand"><div class="brandmark">B</div><div><strong>Override · Autonomous Studio</strong><div class="hint">Click to add points or drive steps • Drag to refine • Select a point to configure</div></div></div><span class="status" id="saveStatus">LOCAL DRAFT</span></div><div class="legend"><span class="dot blue"></span>absolute (move to pose) <span class="dot purple"></span>relative (drive) <span class="dot green"></span>true pose <span class="dot orange"></span>odometry</div><canvas id="field"></canvas><div id="simControls" class="sim-controls"><button id="playSim">Play</button><button id="resetSim" class="secondary">Reset</button><button id="resetView" class="secondary">Reset view</button><input id="simScrubber" type="range" min="0" max="100" value="0" step="0.1"><span id="telemetryBottom" class="sim-telemetry">True: — | Odometry: —</span></div></main>
-<aside>
-  <h2>Routine workspace</h2><p class="subtitle">Override · PATH.JERRYIO-compatible export</p>
-  <div class="toolbar"><button id="load">Import routine</button><button id="saveLocal" class="secondary">Save draft</button><input class="file" id="fileInput" type="file" accept=".txt,.auton,.json"></div>
-  <div class="section"><h3>Routine settings</h3><label>Routine name <input id="name" value="override-game"></label>
-  <div class="row"><label>Match type<select id="mode"><option value="GAME">Game</option><option value="SKILLS">Skills</option></select></label><label>Point speed<input id="speed" type="number" min="1" max="127" value="100"></label></div>
-  <label>Drive controller<select id="route"><option value="BOOMERANG">Boomerang — LemLib moveToPose</option><option value="TURN_DRIVE_TURN">Turn, drive to point, turn</option></select></label><label><input id="backwards" type="checkbox"> Drive routine backwards</label>
-  <p class="foot">LemLib motion is used on the robot. Turn-drive-turn makes every point a deliberate turn → drive → final turn.</p></div><div class="section"><h3>Starting point</h3><div class="row"><label>X (inches)<input id="startX" type="number" step="0.1" value="-72"></label><label>Y (inches)<input id="startY" type="number" step="0.1" value="0"></label></div><label>Heading (degrees)<input id="startH" type="number" min="0" max="359" step="1" value="180"></label><p class="foot">Drag the start point on the field or type its pose here. Relative drives move with this point.</p></div>
-  <div class="section"><h3>Selected point</h3><div class="selected" id="selected">No point selected</div><label>Movement type<select id="movementType"><option value="absolute">Absolute (move to pose)</option><option value="relative">Relative (drive)</option></select></label><label id="pointEditorLabel">Final heading (degrees)<input id="heading" type="number" min="0" max="359" step="1" value="0"></label><button id="remove" class="secondary">Remove selected point</button></div>
-  <div class="section"><h3>Point trigger</h3><label>Function<select id="action"><option value="">No action</option><option value="wait">wait</option><option value="drive">drive</option><option value="turn">turn</option><option value="intake_in">intake_in</option><option>intake_stop</option><option>roller_up</option><option>roller_down</option><option>lift_up</option><option>lift_down</option><option>claw_open</option><option>claw_close</option></select></label><label id="valueLabel">Value (milliseconds for wait)<input id="actionValue" type="number" value="100" step="1"></label><button id="addAction">Attach action</button><ul class="actions" id="actions"></ul></div>
-  <div class="selected" id="telemetry">True: -<br>Odometry: -</div>
-  <button id="export">Download routine</button><p class="foot">Imports PATH.JERRYIO sampled point files or a previously exported `.auton.txt`. “Save draft” keeps a browser-local copy.</p>
-</aside>
-<script>
-const canvas = document.querySelector('#field');
-const ctx = canvas.getContext('2d');
-const mouseOverlay = document.querySelector('#mouseOverlay');
-const fieldImage = new Image();
-fieldImage.src = '../../field.png';
-fieldImage.onload = () => draw();
-const $ = id => document.getElementById(id);
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  :root { --ink:#eef2f8; --dim:#a2afc0; --panel:rgba(16,22,31,.94); --line:rgba(164,180,201,.17); --accent:#f4c84a; --btn:#202a38; --danger:#ff8b7b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#0d1014; color:var(--ink); font:14px/1.45 "Segoe UI", system-ui, sans-serif; overflow:hidden; }
+  canvas#view { position:fixed; inset:0; width:100%; height:100%; display:block; }
 
-let FIELD = {fieldLength: 144, fieldWidth: 144, startPositionX: -72, startPositionY: 0, startHeading: 180, quadrant: 1};
-let FIELD_HALF = FIELD.fieldLength / 2;
-const DRIVE_COMMAND = 'drive';
-const TURN_COMMAND = 'turn';
-const MovementType = Object.freeze({ ABSOLUTE: 'absolute', RELATIVE: 'relative' });
+  /* Top bar: title and menus on the left, score / timer / run buttons in the middle, version on the right.
+     The field fills the whole window behind it. --bar-h and --strip-h are measured by main.js. */
+  :root { --bar-h:52px; --strip-h:30px; }
+  #bar { position:fixed; top:0; left:0; right:0; z-index:6; display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr); align-items:center; gap:6px 14px; padding:8px 16px; background:linear-gradient(180deg,rgba(20,27,38,.96),rgba(14,19,27,.94)); border-bottom:1px solid var(--line); box-shadow:0 8px 28px rgba(0,0,0,.24); backdrop-filter:blur(16px) saturate(135%); }
+  #bar-left { display:flex; align-items:center; gap:16px; min-width:0; }
+  #bar-right { display:flex; justify-content:flex-end; }
+  #menus { display:flex; flex-wrap:nowrap; gap:3px; }
+  .menu { background:transparent; border-color:transparent; color:var(--dim); padding:7px 10px; white-space:nowrap; font-size:12px; font-weight:600; }
+  .menu:hover, .menu.on { color:var(--ink); background:rgba(255,255,255,.055); border-color:var(--line); }
+  .menu::after { content:" \25BE"; color:#718096; font-size:10px; }
+  .menu.on::after { color:inherit; }
 
-let points = [
-  {x: -FIELD_HALF, y: 0, h: 180, movementType: MovementType.ABSOLUTE},
-  {x: -48, y: 12, h: 60, movementType: MovementType.ABSOLUTE}
-];
-let selected = 0;
-let selectedStep = -1;   // Script mode: drive command index. -1 selects the start pose.
-let drag = null;
-let view = {minX: -FIELD_HALF, minY: -FIELD_HALF, size: FIELD.fieldLength};
-let manualView = false;
-let touchState = null;
-let actions = [];
-let scriptCommands = [];
-let sim = null;
-let runner = 0;
-let manualMode = false;
-let simFrames = [];
-let simFrameIndex = 0;
-let simPlaying = false;
-let simTimer = 0;
+  /* Run / Build mode switch (top right, segmented) */
+  #mode-switch { display:flex; align-items:center; gap:2px; padding:3px; border:1px solid var(--line); border-radius:10px; background:rgba(7,11,17,.42); }
+  #mode-switch .mode { padding:6px 13px; font-size:12px; font-weight:650; color:var(--dim); border:1px solid transparent; border-radius:7px; background:transparent; cursor:pointer; }
+  #mode-switch .mode:hover:not(.on):not(.locked) { color:var(--ink); border-color:rgba(255,255,255,.3); }
+  #mode-switch .mode.on { color:#17130a; background:var(--accent); border-color:var(--accent); box-shadow:0 2px 8px rgba(244,200,74,.24); }
+  #mode-switch .mode.locked { color:rgba(169,179,191,.45); cursor:default; opacity:0.55; }
+  #mode-switch .mode[aria-pressed="true"] { color:#17130a; background:var(--accent); border-color:var(--accent); }
+  #mode-switch .mode:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
-function isScriptMode() {
-  return scriptCommands.length > 0;
-}
+  /* Drop-down pages: one open at a time, hung under the bar below its menu */
+  .panel { background:linear-gradient(155deg,rgba(22,30,42,.97),rgba(13,18,26,.97)); border:1px solid var(--line); border-radius:14px; box-shadow:0 18px 48px rgba(0,0,0,.38); backdrop-filter:blur(18px); }
+  .page { position:fixed; z-index:5; top:calc(var(--bar-h) + var(--strip-h) + 8px); left:12px; width:340px; max-width:calc(100vw - 16px); max-height:calc(100vh - var(--bar-h) - var(--strip-h) - 20px); overflow-y:auto; scrollbar-width:thin; }
+  .page.min { display:none; }
+  .page > header { padding:14px 16px 4px; }
+  .page > header h3 { margin:0; font-size:11px; letter-spacing:.11em; text-transform:uppercase; color:#c0cad8; font-weight:700; }
+  .page > .body { padding:8px 16px 16px; }
+  button { background:linear-gradient(180deg,#263244,#202a38); color:var(--ink); border:1px solid var(--line); border-radius:9px; padding:8px 11px; font:inherit; font-size:13px; cursor:pointer; transition:background-color .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease; }
+  button:hover:not(:disabled) { border-color:rgba(244,200,74,.65); background:#2b394c; transform:translateY(-1px); }
+  button:active:not(:disabled) { transform:translateY(0); }
+  button:disabled { opacity:.48; cursor:not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.on { background:var(--accent); color:#17130a; border-color:var(--accent); font-weight:700; }
+  kbd { display:inline-block; min-width:20px; text-align:center; background:#0f1318; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; font:12px ui-monospace, Consolas, monospace; color:var(--ink); }
+  .grid { display:grid; gap:6px; }
+  .g2 { grid-template-columns:1fr 1fr; } .g3 { grid-template-columns:1fr 1fr 1fr; }
+  .sub { margin:12px 0 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
+  .sub:first-child { margin-top:2px; }
 
-function wrap(angle) {
-  return (angle % 360 + 360) % 360;
-}
+  #title { white-space:nowrap; line-height:1.2; }
+  #title b { color:var(--accent); letter-spacing:.07em; font-size:14px; font-weight:800; }
+  #title span { display:block; color:#8998ab; font-size:10px; letter-spacing:.025em; }
 
-function angleError(target, current) {
-  return ((target - current + 540) % 360) - 180;
-}
+  /* score, timer and the two run buttons */
+  #hud { display:flex; align-items:center; gap:7px; white-space:nowrap; }
+  #hud .num { font-size:23px; font-weight:750; line-height:1; font-variant-numeric:tabular-nums; }
+  #hud .cap { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); }
+  #hud .cell { text-align:center; min-width:58px; padding:4px 8px; border:1px solid rgba(164,180,201,.12); border-radius:9px; background:rgba(5,9,15,.3); }
+  #hud button { padding:8px 12px; font-weight:650; min-width:96px; }
+  #btn-run-route { background:var(--accent); color:#17130a; border-color:var(--accent); font-weight:750; }
+  #btn-run-route:hover:not(:disabled) { background:#ffda70; border-color:#ffda70; }
+  #btn-run-route.on { background:rgba(255,139,123,.13); color:#ffc0b7; border-color:rgba(255,139,123,.5); }
+  #score { color:#f4c84a; }
+  #timer.low { color:#ff6b5e; }
 
-function numberValue(value, fallback = 0) {
-  const parsed = parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
+  /* version */
+  #version-list { margin:0; padding:0; list-style:none; }
+  #version-list li { padding:6px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:13px; color:var(--dim); }
+  #version-list li:last-child { border-bottom:0; }
+  #version-list b { color:var(--ink); }
+  #version-list li.now b { color:var(--accent); }
+  /* controls */
+  .slider { display:grid; grid-template-columns:44px 1fr 62px; gap:10px; align-items:center; margin:6px 0; }
+  .slider output { text-align:right; font-variant-numeric:tabular-nums; }
+  .slider.wide { grid-template-columns:74px 1fr 46px; margin-top:10px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  input[type=file] { width:100%; color:var(--dim); font:inherit; font-size:12px; }
+  .robot-animation { display:grid; grid-template-columns:110px minmax(0,1fr); align-items:center; gap:8px; color:var(--dim); font-size:12px; }
+  .robot-animation select { min-width:0; width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; background:#0f1318; color:var(--ink); font:inherit; }
+  #robot-model-animations[hidden] { display:none; }
+  .macro { display:flex; align-items:center; gap:8px; text-align:left; white-space:nowrap; padding:7px 8px; }
+  .macro kbd { flex:none; }
+  ol.route { margin:8px 0; padding-left:30px; max-height:220px; overflow:auto; font:12px/1.5 ui-monospace, Consolas, monospace; color:#c9d3df; }
+  ol.route li.bad { color:#ff8a8a; }
+  ol.route li.now { color:#17130a; background:var(--accent); border-radius:4px; padding:0 4px; font-weight:600; }
+  .macro.primary { justify-content:center; padding:10px 8px; font-weight:600; border-color:var(--accent); color:var(--accent); }
+  .macro.primary:hover { background:var(--accent); color:#17130a; }
+  #build-routine-dialog { width:min(580px, calc(100vw - 32px)); max-width:calc(100vw - 32px); max-height:calc(100vh - 40px); padding:0; color:var(--ink); }
+  #build-routine-dialog[open] { display:flex; flex-direction:column; }
+  #build-routine-dialog::backdrop { background:rgba(3,7,12,.72); backdrop-filter:blur(4px); }
+  .routine-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:15px 18px; border-bottom:1px solid var(--line); }
+  .routine-dialog-header h2 { margin:0; font-size:16px; letter-spacing:.01em; }
+  .routine-dialog-body { display:grid; gap:10px; min-height:0; padding:16px 18px 18px; }
+  #build-routine-search { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#0f1318; color:var(--ink); font:inherit; }
+  #build-routine-list { display:grid; gap:6px; max-height:55vh; overflow-y:auto; }
+  .routine-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; padding:5px; border:1px solid rgba(164,180,201,.12); border-radius:11px; background:rgba(255,255,255,.025); }
+  .routine-entry.run-enabled { grid-template-columns:minmax(0,1fr) auto auto; }
+  .routine-entry-open { display:flex; flex-direction:column; align-items:flex-start; min-width:0; text-align:left; }
+  .routine-entry-name { width:100%; overflow-wrap:anywhere; }
+  .routine-entry-meta { color:var(--dim); font-size:11px; }
+  .route-callout { display:grid; gap:3px; padding:10px 12px; border:1px solid rgba(244,200,74,.24); border-radius:10px; background:rgba(244,200,74,.06); color:var(--dim); font-size:12px; }
+  .route-callout strong { color:var(--accent); font-size:12px; }
+  .route-reload { width:100%; margin-top:8px; }
+  .build-intro { display:grid; gap:3px; margin-bottom:10px; padding:10px 12px; border:1px solid rgba(244,200,74,.2); border-radius:10px; background:rgba(244,200,74,.055); }
+  .build-intro strong { color:var(--accent); font-size:12px; }
+  .build-intro span { color:var(--dim); font-size:11px; }
+  #build-body { display:grid; gap:9px; }
+  .build-card { min-width:0; padding:12px; border:1px solid rgba(164,180,201,.15); border-radius:12px; background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(4,8,14,.22)); }
+  .build-card-heading { display:flex; align-items:center; gap:9px; margin-bottom:10px; }
+  .build-step { display:grid; place-items:center; width:27px; height:27px; flex:none; border:1px solid rgba(244,200,74,.3); border-radius:8px; background:rgba(244,200,74,.09); color:var(--accent); font-size:10px; font-weight:800; letter-spacing:.04em; }
+  .build-card h4 { margin:0; color:var(--ink); font-size:13px; font-weight:700; letter-spacing:.01em; }
+  .build-card-heading p, .build-record-heading p, .build-library-heading p { margin:2px 0 0; color:var(--dim); font-size:11px; line-height:1.35; }
+  .build-mode-options { display:grid; gap:6px; }
+  .build-mode { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:center; gap:9px; width:100%; min-height:54px; padding:8px; text-align:left; background:rgba(5,9,15,.34); border-color:rgba(164,180,201,.14); }
+  .build-mode.selected { background:rgba(244,200,74,.085); border-color:rgba(244,200,74,.55); box-shadow:inset 2px 0 var(--accent); }
+  .build-mode:disabled { opacity:.78; }
+  .build-mode-icon { display:grid; place-items:center; width:32px; height:32px; border:1px solid rgba(244,200,74,.25); border-radius:8px; background:rgba(244,200,74,.08); color:var(--accent); font-size:8px; font-weight:800; letter-spacing:.04em; }
+  .build-mode-icon.record { position:relative; }
+  .build-mode-icon.record::before { content:""; width:9px; height:9px; border-radius:50%; background:#ff756c; box-shadow:0 0 9px rgba(255,117,108,.38); }
+  .build-mode strong, .build-mode small { display:block; }
+  .build-mode strong { font-size:12px; }
+  .build-mode small { margin-top:2px; color:var(--dim); font-size:10px; font-weight:400; white-space:normal; }
+  .build-summary { display:grid; gap:9px; padding:11px 12px; border:1px solid rgba(86,205,232,.23); border-left:3px solid #56cde8; border-radius:10px; background:rgba(12,28,37,.55); }
+  .build-summary-name { display:grid; gap:2px; min-width:0; }
+  .build-summary-name > span { color:#8ca9b5; font-size:9px; font-weight:700; letter-spacing:.12em; }
+  .build-summary-name > strong { overflow:hidden; color:var(--ink); font-size:13px; text-overflow:ellipsis; white-space:nowrap; }
+  .build-summary-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .build-summary-stats > div { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:0 5px; padding-top:7px; border-top:1px solid rgba(164,180,201,.12); }
+  .build-summary-stats strong { color:#dff7ff; font-size:14px; font-variant-numeric:tabular-nums; }
+  .build-summary-stats strong small { color:#9ab7c1; font-size:10px; font-weight:500; }
+  .build-summary-stats span { align-self:center; color:var(--dim); font-size:10px; }
+  .build-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .build-field { display:grid; gap:5px; min-width:0; color:#b9c5d4; font-size:10px; font-weight:650; }
+  .build-field > span { color:#96a5b7; font-size:10px; font-weight:500; }
+  .build-field select, .build-field input[type=number] { width:100%; min-width:0; min-height:34px; padding:6px 8px; border:1px solid rgba(164,180,201,.2); border-radius:7px; background:#0c1118; color:var(--ink); font:inherit; font-size:12px; }
+  .build-speed { grid-column:1 / -1; grid-template-columns:minmax(0,1fr) 92px; align-items:center; }
+  .build-speed > span { justify-self:end; grid-column:1; grid-row:2; color:#8392a5; }
+  .build-speed input { grid-column:2; grid-row:1 / span 2; }
+  .build-check { display:flex; align-items:center; gap:8px; min-height:36px; margin:4px 0 8px; color:#c7d1de; font-size:11px; }
+  .build-check input { width:16px; height:16px; accent-color:var(--accent); }
+  .build-actions { margin-top:7px; }
+  .build-actions button, .build-preview { min-width:0; font-size:11px; }
+  .build-primary { border-color:rgba(244,200,74,.5); background:linear-gradient(180deg,#f5d166,#e8b934); color:#19160d; font-weight:750; }
+  .build-primary:hover:not(:disabled) { background:#ffda70; color:#17130a; }
+  .build-preview { width:100%; margin-top:6px; }
+  .build-help { margin:8px 0 0; color:#8e9bac; font-size:10px; line-height:1.45; }
+  .build-record-panel { border-color:rgba(255,117,108,.24); }
+  .build-record-heading, .build-library-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:9px; }
+  .build-record-state { flex:none; padding:4px 7px; border:1px solid rgba(164,180,201,.15); border-radius:999px; background:rgba(5,9,15,.38); color:var(--dim); font-size:9px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+  .build-record-state::before { content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#8491a0; vertical-align:1px; }
+  .build-record-state.live { border-color:rgba(255,117,108,.38); color:#ffc0b7; }
+  .build-record-state.live::before { background:#ff756c; box-shadow:0 0 8px rgba(255,117,108,.5); }
+  .build-stop { border-color:rgba(255,117,108,.5); background:rgba(115,37,42,.35); color:#ffd0ca; font-weight:700; }
+  .build-stop:hover:not(:disabled) { background:rgba(145,48,53,.55); }
+  .build-interval { grid-template-columns:1fr auto; align-items:center; margin-top:10px; }
+  .build-interval input { grid-column:1 / -1; width:100%; }
+  .build-record-meta { margin-top:7px; color:#9aa8b8; font-size:10px; line-height:1.45; }
+  .build-record-meta strong { color:var(--accent); font-size:12px; font-variant-numeric:tabular-nums; }
+  .build-record-meta > span { padding:0 3px; color:#607084; }
+  .build-library-heading button { padding:5px 9px; font-size:10px; }
+  .build-library-heading > div { min-width:0; }
+  .build-clear { width:100%; margin-top:6px; padding:6px 8px; border-color:transparent; background:transparent; color:#a0aaba; font-size:10px; }
+  .build-clear:hover:not(:disabled) { border-color:rgba(255,117,108,.3); background:rgba(255,117,108,.07); color:#ffc0b7; }
+  .build-status { min-height:14px; color:#a8b6c6; font-size:11px; }
+  /* status line: a thin strip under the bar, always in view */
+  #status-line { position:fixed; z-index:4; left:0; right:0; top:var(--bar-h); padding:6px 16px; background:rgba(12,17,25,.86); border-bottom:1px solid rgba(164,180,201,.12); color:#c1cad6; font-size:12px; line-height:1.45; min-height:30px; max-height:4.6em; overflow:hidden; backdrop-filter:blur(12px); }
+  #status-line b { color:var(--accent); }
+  .keys { display:grid; grid-template-columns:auto 1fr; gap:5px 10px; font-size:13px; color:var(--dim); align-items:center; }
+  .controller-status { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:rgba(5,9,15,.3); color:var(--dim); font-size:12px; }
+  .controller-status::before { content:""; width:8px; height:8px; flex:none; border-radius:50%; background:#8793a2; }
+  .controller-status[data-connected="true"] { border-color:rgba(112,205,142,.3); color:#c5e8ce; }
+  .controller-status[data-connected="true"]::before { background:#70cd8e; box-shadow:0 0 8px rgba(112,205,142,.5); }
 
-function formatNumber(value) {
-  if (!Number.isFinite(value)) return '0';
-  return String(Math.round(value * 1000) / 1000);
-}
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  td { padding:4px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+  td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.total td { border-bottom:0; font-weight:700; color:var(--accent); padding-top:7px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; border:1px solid rgba(255,255,255,.4); }
+  .note { color:var(--dim); font-size:12px; margin-top:8px; }
 
-function syncStartInputs() {
-  if (!points.length) return;
-  const start = points[0];
-  if (document.activeElement !== $('startX')) $('startX').value = formatNumber(start.x);
-  if (document.activeElement !== $('startY')) $('startY').value = formatNumber(start.y);
-  if (document.activeElement !== $('startH')) $('startH').value = Math.round(start.h);
-}
-
-function scriptStart() {
-  const point = points[0] || {x: FIELD.startPositionX, y: FIELD.startPositionY, h: FIELD.startHeading};
-  return {
-    x: numberValue(point.x),
-    y: numberValue(point.y),
-    h: wrap(numberValue(point.h)),
-    movementType: MovementType.ABSOLUTE
-  };
-}
-
-// Turn each script drive/turn command into a field-space pose. This is the
-// single source of truth for both the drawing and the simulation, so a
-// registered `drive` step is shown as a point without being written into the
-// exported PATH.JERRYIO point section.
-function scriptMotion() {
-  const start = scriptStart();
-  let pose = {x: start.x, y: start.y, h: start.h};
-  const steps = [];
-
-  scriptCommands.forEach((command, index) => {
-    const value = numberValue(command.value, NaN);
-    if (!Number.isFinite(value)) return;
-
-    if (command.name === DRIVE_COMMAND) {
-      const next = {
-        kind: 'drive',
-        movementType: MovementType.RELATIVE,
-        step: index,
-        distance: value,
-        x: pose.x + Math.cos(pose.h * Math.PI / 180) * value,
-        y: pose.y + Math.sin(pose.h * Math.PI / 180) * value,
-        h: pose.h
-      };
-      steps.push(next);
-      pose = {x: next.x, y: next.y, h: next.h};
-    } else if (command.name === TURN_COMMAND) {
-      const next = {
-        kind: 'turn',
-        movementType: MovementType.RELATIVE,
-        step: index,
-        x: pose.x,
-        y: pose.y,
-        h: wrap(value)
-      };
-      steps.push(next);
-      pose = {x: next.x, y: next.y, h: next.h};
-    }
-  });
-
-  return steps;
-}
-
-function resolvedPoints() {
-  const resolved = [];
-  let current = null;
-  points.forEach((point, index) => {
-    const type = point.movementType === MovementType.RELATIVE
-      ? MovementType.RELATIVE : MovementType.ABSOLUTE;
-    if (index === 0 || type === MovementType.ABSOLUTE) {
-      const next = {
-        x: numberValue(point.x),
-        y: numberValue(point.y),
-        h: wrap(numberValue(point.h)),
-        movementType: type
-      };
-      resolved.push(next);
-      current = next;
-    } else {
-      const next = {
-        x: current.x + numberValue(point.x),
-        y: current.y + numberValue(point.y),
-        h: wrap(numberValue(point.h)),
-        movementType: MovementType.RELATIVE
-      };
-      resolved.push(next);
-      current = next;
-    }
-  });
-  return resolved;
-}
-
-function selectedDriveStep() {
-  if (!isScriptMode() || selectedStep < 0) return null;
-  return scriptMotion().find(step => step.kind === 'drive' && step.step === selectedStep) || null;
-}
-
-function scriptEndPose() {
-  const steps = scriptMotion();
-  if (!steps.length) return scriptStart();
-  const last = steps[steps.length - 1];
-  return {x: last.x, y: last.y, h: last.h};
-}
-
-function resize() {
-  canvas.width = canvas.clientWidth * devicePixelRatio;
-  canvas.height = canvas.clientHeight * devicePixelRatio;
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  draw();
-}
-addEventListener('resize', resize);
-
-function canvasSquare() {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  const size = Math.min(width, height) * .82;
-  return {x: (width - size) / 2, y: (height - size) / 2, s: size};
-}
-
-// Keep the 144-inch field in view, but zoom out just enough to include script
-// drive points that sit outside it. The view is frozen during a drag so the
-// pointer mapping does not shift under the user.
-function refreshView() {
-  if (manualView) return;
-  const displayed = isScriptMode()
-    ? [scriptStart()].concat(scriptMotion().filter(step => step.kind === 'drive'))
-    : resolvedPoints();
-  let minX = -FIELD_HALF;
-  let minY = -FIELD_HALF;
-  let maxX = FIELD_HALF;
-  let maxY = FIELD_HALF;
-  displayed.forEach(point => {
-    minX = Math.min(minX, point.x);
-    minY = Math.min(minY, point.y);
-    maxX = Math.max(maxX, point.x);
-    maxY = Math.max(maxY, point.y);
-  });
-
-  if (minX >= 0 && minY >= 0 && maxX <= 144 && maxY <= 144) {
-    view = {minX: 0, minY: 0, size: 144};
-    return;
+  #status { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:var(--dim); font-size:15px; text-align:center; }
+  #odo-hud { position:fixed; left:14px; bottom:14px; z-index:4; pointer-events:none; background:rgba(12,17,25,.88); border:1px solid rgba(115,204,226,.2); border-left:3px solid #56cde8; border-radius:10px; padding:8px 12px; font-size:11px; color:#c4cfdd; font-variant-numeric:tabular-nums; box-shadow:0 8px 24px rgba(0,0,0,.2); backdrop-filter:blur(8px); }
+  #odo-hud b { color:#fff; } body.clean #odo-hud { display:none; }
+  body.clean #bar, body.clean #status-line, body.clean .page { display:none !important; }
+  /* narrow window: the menus drop to a second row of the bar so nothing is cut off */
+  @media (max-width: 1480px) {
+    #bar { grid-template-columns:auto 1fr auto; }
+    #bar-left { display:contents; }
+    #title { grid-row:1; grid-column:1; }
+    #hud { grid-row:1; grid-column:2; justify-self:center; }
+    #bar-right { grid-row:1; grid-column:3; }
+    #menus { grid-row:2; grid-column:1 / -1; flex-wrap:wrap; }
+    #title span { display:none; }
   }
-
-  const padding = 6;
-  minX -= padding;
-  minY -= padding;
-  maxX += padding;
-  maxY += padding;
-  const size = Math.max(maxX - minX, maxY - minY);
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  view = {minX: centerX - size / 2, minY: centerY - size / 2, size};
-}
-
-function screen(point) {
-  const square = canvasSquare();
-  return {
-    x: square.x + (point.x - view.minX) / view.size * square.s,
-    y: square.y + (view.minY + view.size - point.y) / view.size * square.s
-  };
-}
-
-function field(event) {
-  const square = canvasSquare();
-  const bounds = canvas.getBoundingClientRect();
-  const x = view.minX + (event.clientX - bounds.left - square.x) / square.s * view.size;
-  const y = view.minY + view.size -
-            (event.clientY - bounds.top - square.y) / square.s * view.size;
-  // Script routines are relative, so their points may legitimately sit just
-  // outside the 144-inch field. Let them be dragged through the canvas margin.
-  return isScriptMode() ? {x, y} : {x: clamp(x, -FIELD_HALF, FIELD_HALF), y: clamp(y, -FIELD_HALF, FIELD_HALF)};
-}
-
-function arrow(point, color, label) {
-  const location = screen(point);
-  const angle = point.h * Math.PI / 180;
-  const radius = 9;
-  ctx.save();
-  ctx.translate(location.x, location.y);
-  ctx.rotate(Math.PI / 2 - angle);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(0, -radius);
-  ctx.lineTo(radius * .65, radius);
-  ctx.lineTo(0, radius * .55);
-  ctx.lineTo(-radius * .65, radius);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  if (label) {
-    ctx.fillStyle = color;
-    ctx.font = 'bold 11px system-ui';
-    ctx.textAlign = 'left';
-    ctx.fillText(label, location.x + 12, location.y - 12);
+  @media (max-width: 880px) {
+    #bar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto; }
+    #title { grid-row:1; grid-column:1; }
+    #bar-right { grid-row:1; grid-column:2; }
+    #hud { grid-row:2; grid-column:1 / -1; justify-self:stretch; justify-content:space-between; min-width:0; }
+    #menus { grid-row:3; grid-column:1 / -1; width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+    #hud .cell { flex:0 0 58px; }
+    #hud button { flex:1 1 0; min-width:0; }
+  }
+  @media (max-width: 640px) {
+    #bar { grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto auto; padding:6px 9px; gap:5px 8px; }
+    #title { grid-row:1; grid-column:1; }
+    #title b { font-size:12px; }
+    #bar-right { grid-row:1; grid-column:2; gap:2px; }
+    #hud { grid-row:2; grid-column:1 / -1; justify-self:stretch; justify-content:space-between; gap:4px; flex-wrap:nowrap; min-width:0; }
+    #hud .num { font-size:19px; }
+    #hud .cell { flex:0 0 42px; min-width:42px; padding:3px 5px; }
+    #hud .cell:nth-child(2) { flex-basis:68px; }
+    #hud .cap { white-space:nowrap; }
+    #hud button { flex:1 1 0; min-width:0; padding:6px 4px; font-size:10px; line-height:1.15; white-space:normal; }
+    #menus { grid-row:3; grid-column:1 / -1; width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+    #mode-switch .mode { padding:6px 8px; }
+    .menu { padding:6px 8px; }
+    .routine-entry.run-enabled { grid-template-columns:minmax(0,1fr) auto; }
+    .routine-entry.run-enabled .routine-entry-open { grid-column:1 / -1; }
+  }
+  @media (pointer: coarse) {
+    button { min-height:44px; }
+    .menu { min-height:40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js"
   }
 }
-
-function drawHeadingLine(location, angle, color) {
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(location.x + 11 * Math.cos(angle), location.y - 11 * Math.sin(angle));
-  ctx.lineTo(location.x + 27 * Math.cos(angle), location.y - 27 * Math.sin(angle));
-  ctx.stroke();
-}
-
-function drawValueBox(location, text) {
-  ctx.font = 'bold 11px system-ui';
-  ctx.textAlign = 'center';
-  const width = Math.max(18, ctx.measureText(text).width + 6);
-  ctx.fillStyle = '#172235';
-  ctx.fillRect(location.x + 12, location.y - 25, width, 15);
-  ctx.fillStyle = '#fff';
-  ctx.fillText(text, location.x + 12 + width / 2, location.y - 14);
-}
-
-function drawPathPoint(point, index) {
-  const location = screen(point);
-  const angle = point.h * Math.PI / 180;
-  drawHeadingLine(location, angle, index === selected ? '#ffe06b' : '#24334d');
-  ctx.fillStyle = index === selected ? '#ffca3a'
-    : (point.movementType === MovementType.RELATIVE ? '#a855f7' : '#e84063');
-  ctx.beginPath();
-  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#172235';
-  ctx.font = 'bold 11px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText(index, location.x, location.y + 4);
-  drawValueBox(location, `${Math.round(point.h)}°`);
-}
-
-function drawStartPoint(point) {
-  const location = screen(point);
-  const angle = point.h * Math.PI / 180;
-  drawHeadingLine(location, angle, selectedStep < 0 ? '#ffe06b' : '#24334d');
-  ctx.fillStyle = selectedStep < 0 ? '#ffca3a' : '#55c8ff';
-  ctx.beginPath();
-  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#172235';
-  ctx.font = 'bold 11px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText('S', location.x, location.y + 4);
-  drawValueBox(location, `${Math.round(point.h)}°`);
-}
-
-function drawDrivePoint(step) {
-  const location = screen(step);
-  const angle = step.h * Math.PI / 180;
-  drawHeadingLine(location, angle, selectedStep === step.step ? '#ffe06b' : '#24334d');
-  ctx.fillStyle = selectedStep === step.step ? '#ffca3a' : '#a855f7';
-  ctx.beginPath();
-  ctx.arc(location.x, location.y, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#172235';
-  ctx.font = 'bold 11px system-ui';
-  ctx.textAlign = 'center';
-  ctx.fillText(step.step, location.x, location.y + 4);
-  drawValueBox(location, `${step.distance.toFixed(1)}"`);
-}
-
-function draw() {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  if (!drag) refreshView();
-  ctx.clearRect(0, 0, width, height);
-
-  const topLeft = screen({x: -FIELD_HALF, y: FIELD_HALF});
-  const bottomRight = screen({x: FIELD_HALF, y: -FIELD_HALF});
-  const fieldWidth = bottomRight.x - topLeft.x;
-  const fieldHeight = bottomRight.y - topLeft.y;
-  if (fieldImage.complete && fieldImage.naturalWidth > 0) {
-    ctx.drawImage(fieldImage, topLeft.x, topLeft.y, fieldWidth, fieldHeight);
-  } else {
-    ctx.fillStyle = '#d9c89a';
-    ctx.fillRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
-  }
-  ctx.strokeStyle = '#aa9b74';
-  ctx.lineWidth = 1;
-  for (let world = -FIELD_HALF; world <= FIELD_HALF; world += 24) {
-    const vertical = screen({x: world, y: 0});
-    ctx.beginPath();
-    ctx.moveTo(vertical.x, topLeft.y);
-    ctx.lineTo(vertical.x, bottomRight.y);
-    ctx.stroke();
-    const horizontal = screen({x: 0, y: world});
-    ctx.beginPath();
-    ctx.moveTo(topLeft.x, horizontal.y);
-    ctx.lineTo(bottomRight.x, horizontal.y);
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#4f5870';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(topLeft.x, topLeft.y, fieldWidth, fieldHeight);
-
-  const script = isScriptMode();
-  const motion = script ? scriptMotion() : [];
-  const start = script ? scriptStart() : null;
-  const route = script ? [start].concat(motion.filter(step => step.kind === 'drive')) : resolvedPoints();
-
-  ctx.lineWidth = 3;
-  const boomerang = $('route').value !== 'TURN_DRIVE_TURN';
-  if (boomerang) {
-    for (let index = 1; index < route.length; index++) {
-      const previous = route[index - 1];
-      const point = route[index];
-      const distance = Math.hypot(point.x - previous.x, point.y - previous.y);
-      const tension = distance / 3;
-      const control1 = {
-        x: previous.x + Math.sin(previous.h * Math.PI / 180) * tension,
-        y: previous.y + Math.cos(previous.h * Math.PI / 180) * tension
-      };
-      const control2 = {
-        x: point.x - Math.sin(point.h * Math.PI / 180) * tension,
-        y: point.y - Math.cos(point.h * Math.PI / 180) * tension
-      };
-      ctx.strokeStyle = point.movementType === MovementType.RELATIVE ? '#a855f7' : '#127dc1';
-      ctx.beginPath();
-      const startLocation = screen(previous);
-      const handle1 = screen(control1);
-      const handle2 = screen(control2);
-      const endLocation = screen(point);
-      ctx.moveTo(startLocation.x, startLocation.y);
-      ctx.bezierCurveTo(handle1.x, handle1.y, handle2.x, handle2.y, endLocation.x, endLocation.y);
-      ctx.stroke();
-    }
-  } else {
-    route.forEach((point, index) => {
-      if (!index) return;
-      const previous = route[index - 1];
-      ctx.strokeStyle = point.movementType === MovementType.RELATIVE ? '#a855f7' : '#127dc1';
-      ctx.beginPath();
-      const startLocation = screen(previous);
-      const endLocation = screen(point);
-      ctx.moveTo(startLocation.x, startLocation.y);
-      ctx.lineTo(endLocation.x, endLocation.y);
-      ctx.stroke();
-    });
-  }
-
-  if (script) {
-    drawStartPoint(start);
-    motion.filter(step => step.kind === 'drive').forEach(drawDrivePoint);
-  } else {
-    resolvedPoints().forEach(drawPathPoint);
-  }
-
-  if (sim) {
-    arrow(sim.truePose, '#35d07f', 'true');
-    arrow(sim.odom, '#ff9f43', 'odom');
-  }
-  syncStartInputs();
-  updateUI();
-}
-
-function setEditor(label, value, step, isDistance) {
-  $('pointEditorLabel').firstChild.textContent = label;
-  $('heading').step = step;
-  if (isDistance) {
-    $('heading').removeAttribute('min');
-    $('heading').removeAttribute('max');
-  } else {
-    $('heading').min = '0';
-    $('heading').max = '359';
-  }
-  // Do not fight the user while they are typing in the field.
-  if (document.activeElement !== $('heading')) $('heading').value = value;
-}
-
-function updateUI() {
-  if (selectedStep >= scriptCommands.length) selectedStep = -1;
-
-  if (isScriptMode()) {
-    const step = selectedDriveStep();
-    if (step) {
-      $('selected').textContent =
-        `step ${step.step}: drive ${step.distance.toFixed(1)} in, heading ${step.h.toFixed(0)}°`;
-      setEditor('Drive distance (inches)', step.distance.toFixed(1), '0.1', true);
-      $('remove').textContent = 'Remove selected drive step';
-      $('remove').disabled = false;
-    } else {
-      const start = scriptStart();
-      $('selected').textContent =
-        `start: x ${start.x.toFixed(1)} in, y ${start.y.toFixed(1)} in, heading ${start.h.toFixed(0)}°`;
-      setEditor('Start heading (degrees)', Math.round(start.h), '1', false);
-      $('remove').textContent = 'Remove selected point';
-      $('remove').disabled = true;
-    }
-  } else {
-    const point = points[selected];
-    $('selected').textContent = point
-      ? `#${selected}: x ${point.x.toFixed(1)} in, y ${point.y.toFixed(1)} in, heading ${point.h.toFixed(0)}°`
-      : 'No point selected';
-    setEditor('Final heading (degrees)', point ? Math.round(point.h) : 0, '1', false);
-    $('remove').textContent = 'Remove selected point';
-    $('remove').disabled = false;
-  }
-
-  const shown = scriptCommands.length
-    ? scriptCommands.map((action, index) =>
-        `<li class="${index === selectedStep ? 'active' : ''}">step ${index}: ${action.name}${action.value !== '' ? '(' + action.value + ')' : ''}<button data-i="${index}">×</button></li>`)
-    : actions.map((action, index) =>
-        `<li>point ${action.point}: ${action.name}${action.value !== '' ? '(' + action.value + ')' : ''}<button data-i="${index}">×</button></li>`);
-  $('actions').innerHTML = shown.join('');
-  document.querySelectorAll('[data-i]').forEach(button => {
-    button.onclick = () => {
-      if (scriptCommands.length) removeScriptCommand(+button.dataset.i);
-      else {
-        actions.splice(+button.dataset.i, 1);
-        draw();
-      }
-    };
-  });
-
-  const movementTypeSelect = $('movementType');
-  if (isScriptMode()) {
-    movementTypeSelect.value = MovementType.ABSOLUTE;
-    movementTypeSelect.disabled = true;
-  } else {
-    movementTypeSelect.disabled = false;
-    if (points[selected]) {
-      movementTypeSelect.value = points[selected].movementType === MovementType.RELATIVE
-        ? MovementType.RELATIVE : MovementType.ABSOLUTE;
-    }
-  }
-
-  if (sim) {
-    const telemetryText =
-      `True: ${sim.truePose.x.toFixed(1)}, ${sim.truePose.y.toFixed(1)}, ${sim.truePose.h.toFixed(0)}° | ` +
-      `Odometry: ${sim.odom.x.toFixed(1)}, ${sim.odom.y.toFixed(1)}, ${sim.odom.h.toFixed(0)}°`;
-    $('telemetry').innerHTML = telemetryText.replace(' | ', '<br>');
-    const bottom = $('telemetryBottom');
-    if (bottom) bottom.textContent = telemetryText;
-  }
-}
-
-function cloneSimState(state) {
-  return {
-    mode: state.mode,
-    truePose: {...state.truePose},
-    odom: {...state.odom},
-    target: state.target,
-    last: state.last,
-    steps: state.steps ? state.steps.map(step => ({...step})) : undefined
-  };
-}
-
-function resetSim() {
-  cancelAnimationFrame(runner);
-  runner = 0;
-  if (simTimer) {
-    clearInterval(simTimer);
-    simTimer = 0;
-  }
-  simPlaying = false;
-  simFrames = [];
-  simFrameIndex = 0;
-  if (isScriptMode()) {
-    const start = scriptStart();
-    sim = {
-      mode: 'script',
-      truePose: {...start},
-      odom: {...start},
-      steps: scriptMotion(),
-      target: 0,
-      last: 0
-    };
-  } else {
-    const point = points[0] || {x: FIELD.startPositionX, y: FIELD.startPositionY, h: FIELD.startHeading};
-    sim = {mode: 'path', truePose: {...point}, odom: {...point}, target: 1, last: 0};
-  }
-  const scrubber = $('simScrubber');
-  if (scrubber) scrubber.value = 0;
-  const playButton = $('playSim');
-  if (playButton) playButton.textContent = 'Play';
-  draw();
-}
-
-function tick(timestamp) {
-  if (!runner) return;
-  const state = sim;
-  const dt = Math.min(.04, (timestamp - state.last) / 1000 || .016);
-  state.last = timestamp;
-
-  if (state.mode === 'script') {
-    // Pick up edits made while the simulation is running.
-    state.steps = scriptMotion();
-    const step = state.steps[state.target];
-    if (!step) {
-      runner = 0;
-      draw();
-      return;
-    }
-
-    if (step.kind === 'turn') {
-      const turn = clamp(angleError(step.h, state.truePose.h) * 2.2, -150, 150);
-      state.truePose.h = wrap(state.truePose.h + turn * dt);
-      state.odom.h = wrap(state.odom.h + turn * dt * .988 + .04 * dt);
-      if (Math.abs(angleError(step.h, state.truePose.h)) < 1) {
-        state.truePose.h = step.h;
-        state.odom.h = step.h;
-        state.target++;
-      }
-    } else {
-      const axisX = Math.cos(step.h * Math.PI / 180);
-      const axisY = Math.sin(step.h * Math.PI / 180);
-      const remaining = (step.x - state.truePose.x) * axisX +
-                        (step.y - state.truePose.y) * axisY;
-      const distance = Math.abs(remaining);
-      if (distance < .2) {
-        const dx = step.x - state.truePose.x;
-        const dy = step.y - state.truePose.y;
-        state.truePose.x = step.x;
-        state.truePose.y = step.y;
-        state.odom.x += dx * 1.004;
-        state.odom.y += dy * 1.004;
-        state.target++;
-      } else {
-        const forward = clamp(distance * 4, 0, 72) * Math.sign(remaining);
-        const dx = axisX * forward * dt;
-        const dy = axisY * forward * dt;
-        state.truePose.x += dx;
-        state.truePose.y += dy;
-        state.odom.x += dx * 1.004;
-        state.odom.y += dy * 1.004;
-      }
-    }
-
-    draw();
-    runner = manualMode ? 1 : requestAnimationFrame(tick);
-    return;
-  }
-
-  const goal = points[state.target];
-  if (!goal) {
-    runner = 0;
-    draw();
-    return;
-  }
-
-  const dx = goal.x - state.truePose.x;
-  const dy = goal.y - state.truePose.y;
-  const distance = Math.hypot(dx, dy);
-  const travel = wrap(Math.atan2(dy, dx) * 180 / Math.PI);
-  const style = $('route').value;
-
-  let turn = 0;
-  let forward = 0;
-  if (style === 'TURN_DRIVE_TURN') {
-    const headingError = angleError(travel, state.truePose.h);
-    if (distance > 0.55 && Math.abs(headingError) > 1) {
-      turn = clamp(headingError * 2.2, -150, 150);
-      forward = 0;
-    } else if (distance > 0.55) {
-      turn = 0;
-      forward = clamp(distance * 4, 0, 72);
-    } else {
-      const finalError = angleError(goal.h, state.truePose.h);
-      if (Math.abs(finalError) > 1) {
-        turn = clamp(finalError * 2.2, -150, 150);
-        forward = 0;
-      } else {
-        state.target++;
-      }
-    }
-  } else {
-    const desired = wrap(travel + clamp(angleError(goal.h, travel), -35, 35));
-    turn = clamp(angleError(desired, state.truePose.h) * 2.2, -150, 150);
-    forward = Math.abs(angleError(desired, state.truePose.h)) < 55
-      ? clamp(distance * 4, 0, 72)
-      : 0;
-    if (distance < .55 && Math.abs(angleError(goal.h, state.truePose.h)) < 4) state.target++;
-  }
-
-  state.truePose.h = wrap(state.truePose.h + turn * dt);
-  state.truePose.x += Math.cos(state.truePose.h * Math.PI / 180) * forward * dt;
-  state.truePose.y += Math.sin(state.truePose.h * Math.PI / 180) * forward * dt;
-
-  const drift = 1.004;
-  state.odom.h = wrap(state.odom.h + turn * dt * .988 + .04 * dt);
-  state.odom.x += Math.cos(state.odom.h * Math.PI / 180) * forward * dt * drift;
-  state.odom.y += Math.sin(state.odom.h * Math.PI / 180) * forward * dt * drift;
-  draw();
-  runner = manualMode ? 1 : requestAnimationFrame(tick);
-}
-
-function clickRadiusField() {
-  const square = canvasSquare();
-  return square.s > 0 ? (8 / square.s) * view.size : 8;
-}
-
-function nearestDriveStep(position) {
-  let nearest = null;
-  let best = clickRadiusField();
-  scriptMotion().forEach(step => {
-    if (step.kind !== 'drive') return;
-    const distance = Math.hypot(step.x - position.x, step.y - position.y);
-    if (distance < best) {
-      best = distance;
-      nearest = step;
-    }
-  });
-  return nearest;
-}
-
-function nearestPathPoint(position) {
-  let nearest = -1;
-  let best = clickRadiusField();
-  resolvedPoints().forEach((point, index) => {
-    const distance = Math.hypot(point.x - position.x, point.y - position.y);
-    if (distance < best) {
-      best = distance;
-      nearest = index;
-    }
-  });
-  return nearest;
-}
-
-function removeScriptCommand(index) {
-  if (index < 0 || index >= scriptCommands.length) return;
-  scriptCommands.splice(index, 1);
-  if (selectedStep === index) selectedStep = -1;
-  else if (selectedStep > index) selectedStep--;
-  draw();
-}
-
-canvas.onpointerdown = event => {
-  const position = field(event);
-
-  if (isScriptMode()) {
-    const start = scriptStart();
-    if (Math.hypot(start.x - position.x, start.y - position.y) < clickRadiusField()) {
-      selectedStep = -1;
-      drag = {kind: 'start'};
-      canvas.setPointerCapture(event.pointerId);
-      draw();
-      return;
-    }
-
-    const step = nearestDriveStep(position);
-    if (step) {
-      selectedStep = step.step;
-      drag = {
-        kind: 'drive',
-        step: step.step,
-        startField: position,
-        startDistance: step.distance,
-        heading: step.h
-      };
-      canvas.setPointerCapture(event.pointerId);
-      draw();
-      return;
-    }
-
-    // Clicking empty field appends a drive step. The click is projected onto
-    // the current heading axis, so the new point can only change distance.
-    const end = scriptEndPose();
-    const axisX = Math.cos(end.h * Math.PI / 180);
-    const axisY = Math.sin(end.h * Math.PI / 180);
-    const distance = (position.x - end.x) * axisX + (position.y - end.y) * axisY;
-    if (Math.abs(distance) >= .1) {
-      scriptCommands.push({name: DRIVE_COMMAND, value: formatNumber(distance)});
-      selectedStep = scriptCommands.length - 1;
-      drag = null;
-      draw();
-    }
-    return;
-  }
-
-  const nearest = nearestPathPoint(position);
-  if (nearest >= 0) {
-    selected = nearest;
-    drag = {kind: 'path', index: nearest};
-    canvas.setPointerCapture(event.pointerId);
-  } else {
-    const prior = points.at(-1);
-    const heading = prior
-      ? wrap(Math.atan2(position.y - prior.y, position.x - prior.x) * 180 / Math.PI)
-      : 0;
-    points.push({x: position.x, y: position.y, h: heading, movementType: MovementType.ABSOLUTE});
-    selected = points.length - 1;
-    drag = {kind: 'path', index: selected};
-  }
-  draw();
-};
-
-canvas.onpointermove = event => {
-  if (!drag) return;
-  const position = field(event);
-
-  if (drag.kind === 'start') {
-    if (points[0]) {
-      points[0].x = position.x;
-      points[0].y = position.y;
-    }
-    draw();
-    return;
-  }
-
-  if (drag.kind === 'path') {
-    const index = drag.index;
-    const isRelative = points[index] && points[index].movementType === MovementType.RELATIVE;
-    if (isRelative) {
-      const previous = index > 0 ? resolvedPoints()[index - 1] : null;
-      if (previous) {
-        const currentResolved = resolvedPoints()[index];
-        const deltaX = currentResolved.x - previous.x;
-        const deltaY = currentResolved.y - previous.y;
-        const length = Math.hypot(deltaX, deltaY);
-        let axisX = 1;
-        let axisY = 0;
-        if (length > 1e-6) {
-          axisX = deltaX / length;
-          axisY = deltaY / length;
-        } else {
-          axisX = Math.cos(previous.h * Math.PI / 180);
-          axisY = Math.sin(previous.h * Math.PI / 180);
-        }
-        const distance = (position.x - previous.x) * axisX +
-                         (position.y - previous.y) * axisY;
-        points[index].x = axisX * distance;
-        points[index].y = axisY * distance;
-      } else {
-        points[index].x = position.x;
-        points[index].y = position.y;
-      }
-    } else {
-      points[index].x = position.x;
-      points[index].y = position.y;
-    }
-    draw();
-    return;
-  }
-
-  if (drag.kind === 'drive') {
-    // Only the component along the point's rotated heading axis changes the
-    // drive distance. Perpendicular motion is ignored, so the point slides
-    // along its own line instead of becoming a free-floating path point.
-    const axisX = Math.sin(drag.heading * Math.PI / 180);
-    const axisY = Math.cos(drag.heading * Math.PI / 180);
-    const delta = (position.x - drag.startField.x) * axisX +
-                  (position.y - drag.startField.y) * axisY;
-    scriptCommands[drag.step].value = formatNumber(drag.startDistance + delta);
-    draw();
-  }
-};
-
-canvas.onpointerup = () => {
-  drag = null;
-  draw();
-};
-
-canvas.onmousemove = event => {
-  const bounds = canvas.getBoundingClientRect();
-  const pos = field(event);
-  mouseOverlay.style.left = (event.clientX - bounds.left) + 'px';
-  mouseOverlay.style.top = (event.clientY - bounds.top) + 'px';
-  mouseOverlay.textContent = `${pos.x.toFixed(1)}, ${pos.y.toFixed(1)} in`;
-  mouseOverlay.style.display = 'block';
-};
-canvas.onmouseleave = () => {
-  mouseOverlay.style.display = 'none';
-};
-
-canvas.onwheel = event => {
-  event.preventDefault();
-  const square = canvasSquare();
-  if (event.ctrlKey) {
-    const factor = event.deltaY > 0 ? 1.1 : (1 / 1.1);
-    const bounds = canvas.getBoundingClientRect();
-    const sx = event.clientX - bounds.left - square.x;
-    const sy = event.clientY - bounds.top - square.y;
-    const currentSize = view.size;
-    const newSize = Math.max(10, Math.min(1000, currentSize * factor));
-    const mouseField = field(event);
-    const newMinX = mouseField.x - (sx / square.s) * newSize;
-    const newMinY = mouseField.y - newSize + (sy / square.s) * newSize;
-    view = {minX: newMinX, minY: newMinY, size: newSize};
-    manualView = true;
-    draw();
-    return;
-  }
-  if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-    const fieldDelta = (event.deltaX / square.s) * view.size;
-    view = {minX: view.minX + fieldDelta, minY: view.minY, size: view.size};
-    manualView = true;
-    draw();
-    return;
-  }
-  const fieldDelta = (event.deltaY / square.s) * view.size;
-  view = {minX: view.minX, minY: view.minY - fieldDelta, size: view.size};
-  manualView = true;
-  draw();
-};
-
-canvas.addEventListener('touchstart', event => {
-  if (event.touches.length === 2) {
-    event.preventDefault();
-    const t0 = event.touches[0];
-    const t1 = event.touches[1];
-    touchState = {
-      distance: Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY),
-      view: {minX: view.minX, minY: view.minY, size: view.size}
-    };
-  }
-}, {passive: false});
-
-canvas.addEventListener('touchmove', event => {
-  if (event.touches.length === 2 && touchState) {
-    event.preventDefault();
-    const t0 = event.touches[0];
-    const t1 = event.touches[1];
-    const newDistance = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
-    const factor = touchState.distance / newDistance;
-    const bounds = canvas.getBoundingClientRect();
-    const square = canvasSquare();
-    const midX = (t0.clientX + t1.clientX) / 2;
-    const midY = (t0.clientY + t1.clientY) / 2;
-    const sx = midX - bounds.left - square.x;
-    const sy = midY - bounds.top - square.y;
-    const fieldMid = field({clientX: midX, clientY: midY});
-    const newSize = Math.max(10, Math.min(1000, touchState.view.size * factor));
-    const newMinX = fieldMid.x - (sx / square.s) * newSize;
-    const newMinY = fieldMid.y - newSize + (sy / square.s) * newSize;
-    view = {minX: newMinX, minY: newMinY, size: newSize};
-    manualView = true;
-    draw();
-  }
-}, {passive: false});
-
-canvas.addEventListener('touchend', () => {
-  touchState = null;
-});
-
-canvas.oncontextmenu = event => {
-  event.preventDefault();
-  const position = field(event);
-  if (isScriptMode()) {
-    const step = nearestDriveStep(position);
-    if (step) {
-      removeScriptCommand(step.step);
-      return;
-    }
-    return;
-  }
-  const index = nearestPathPoint(position);
-  if (index >= 0) {
-    selected = index;
-    $('remove').click();
-  }
-};
-
-$('heading').oninput = () => {
-  if (isScriptMode()) {
-    const step = selectedDriveStep();
-    if (step) {
-      const value = numberValue($('heading').value, step.distance);
-      scriptCommands[step.step].value = formatNumber(value);
-    } else if (points[0]) {
-      points[0].h = wrap(numberValue($('heading').value, points[0].h));
-    }
-    draw();
-    return;
-  }
-  if (points[selected]) {
-    points[selected].h = wrap(+$('heading').value);
-    draw();
-  }
-};
-
-['startX', 'startY', 'startH'].forEach(id => {
-  $(id).oninput = () => {
-    if (!points[0]) points[0] = {x: 0, y: 0, h: 0, movementType: MovementType.ABSOLUTE};
-    if (id === 'startX') points[0].x = numberValue($('startX').value, points[0].x);
-    if (id === 'startY') points[0].y = numberValue($('startY').value, points[0].y);
-    if (id === 'startH') points[0].h = wrap(numberValue($('startH').value, points[0].h));
-    draw();
-  };
-});
-
-$('movementType').onchange = () => {
-  if (isScriptMode()) return;
-  if (!points[selected]) return;
-  const newType = $('movementType').value === MovementType.RELATIVE
-    ? MovementType.RELATIVE : MovementType.ABSOLUTE;
-  const before = resolvedPoints();
-  const absolutePosition = before[selected];
-  const previous = selected > 0 ? before[selected - 1] : null;
-  points[selected].movementType = newType;
-  if (newType === MovementType.RELATIVE && previous) {
-    points[selected].x = absolutePosition.x - previous.x;
-    points[selected].y = absolutePosition.y - previous.y;
-    points[selected].h = absolutePosition.h;
-  } else {
-    points[selected].x = absolutePosition.x;
-    points[selected].y = absolutePosition.y;
-    points[selected].h = absolutePosition.h;
-  }
-  draw();
-};
-
-$('action').onchange = () => {
-  const name = $('action').value;
-  $('valueLabel').firstChild.textContent =
-    name === 'wait' ? 'Value (milliseconds)' :
-    name === 'drive' ? 'Distance (inches, negative reverses)' :
-    name === 'turn' ? 'Heading (degrees)' :
-    'Value (optional speed / argument)';
-};
-
-$('addAction').onclick = () => {
-  const name = $('action').value;
-  const value = $('actionValue').value;
-  if (!name) return;
-
-  if (isScriptMode()) {
-    scriptCommands.push({name, value});
-    if (name === DRIVE_COMMAND) selectedStep = scriptCommands.length - 1;
-    draw();
-  } else if (selected >= 0) {
-    actions.push({point: selected, name, value});
-    draw();
-  }
-};
-
-$('remove').onclick = () => {
-  if (isScriptMode()) {
-    if (selectedStep >= 0) removeScriptCommand(selectedStep);
-    return;
-  }
-  if (selected < 0) return;
-  points.splice(selected, 1);
-  actions = actions
-    .filter(action => action.point !== selected)
-    .map(action => ({
-      point: action.point > selected ? action.point - 1 : action.point,
-      name: action.name,
-      value: action.value
-    }));
-  selected = Math.min(selected, points.length - 1);
-  draw();
-};
-
-// replaced by playSim handler below
-function computeSimFrames() {
-  try {
-    resetSim();
-    manualMode = true;
-    runner = 1;
-    simFrames = [];
-    simFrames.push(cloneSimState(sim));
-    let time = 16;
-    sim.last = 0;
-    const mode = $('mode').value;
-    const maxRuntime = mode === 'SKILLS' ? 60000 : 15000;
-    while (runner === 1 && sim && time < maxRuntime) {
-      tick(time);
-      time += 16;
-      if (sim) simFrames.push(cloneSimState(sim));
-      if (simFrames.length > 100000) break;
-    }
-    runner = 0;
-  } catch (error) {
-    alert('Simulation failed: ' + (error && error.message ? error.message : error));
-  } finally {
-    manualMode = false;
-    runner = 0;
-  }
-}
-
-function showSimFrame(index) {
-  if (!simFrames.length) return;
-  index = Math.max(0, Math.min(simFrames.length - 1, index));
-  simFrameIndex = index;
-  sim = cloneSimState(simFrames[index]);
-  const scrubber = $('simScrubber');
-  if (scrubber) scrubber.value = (index / Math.max(1, simFrames.length - 1)) * 100;
-  if (sim) {
-    const telemetryText =
-      `True: ${sim.truePose.x.toFixed(1)}, ${sim.truePose.y.toFixed(1)}, ${sim.truePose.h.toFixed(0)}° | ` +
-      `Odometry: ${sim.odom.x.toFixed(1)}, ${sim.odom.y.toFixed(1)}, ${sim.odom.h.toFixed(0)}°` +
-      ` | Frame ${index + 1}/${simFrames.length}`;
-    $('telemetry').innerHTML = telemetryText.replace(' | ', '<br>').replace(' | ', '<br>');
-    const bottom = $('telemetryBottom');
-    if (bottom) bottom.textContent = telemetryText;
-  }
-  draw();
-}
-
-function playSim() {
-  if (simPlaying) {
-    if (simTimer) {
-      clearInterval(simTimer);
-      simTimer = 0;
-    }
-    simPlaying = false;
-    $('playSim').textContent = 'Play';
-    return;
-  }
-  if (!simFrames.length) computeSimFrames();
-  if (simFrameIndex >= simFrames.length - 1) simFrameIndex = 0;
-  simPlaying = true;
-  $('playSim').textContent = 'Pause';
-  simTimer = setInterval(() => {
-    if (simFrameIndex < simFrames.length - 1) {
-      showSimFrame(simFrameIndex + 1);
-    } else {
-      playSim();
-    }
-  }, 16);
-}
-
-$('playSim').onclick = playSim;
-$('resetSim').onclick = resetSim;
-$('simScrubber').oninput = () => {
-  if (simPlaying) playSim();
-  if (!simFrames.length) computeSimFrames();
-  const value = +$('simScrubber').value;
-  const index = Math.round((value / 100) * (simFrames.length - 1));
-  showSimFrame(index);
-};
-$('resetView').onclick = () => { manualView = false; draw(); };
-
-function setStatus(text) {
-  $('saveStatus').textContent = text;
-}
-
-function draft() {
-  return {
-    name: $('name').value,
-    mode: $('mode').value,
-    route: $('route').value,
-    backwards: $('backwards').checked,
-    speed: $('speed').value,
-    points,
-    actions,
-    scriptCommands
-  };
-}
-
-function restore(data) {
-  if (!data || !Array.isArray(data.points) || !data.points.length) return false;
-  points = data.points.map(point => ({
-    x: +point.x,
-    y: +point.y,
-    h: wrap(+point.h || 0),
-    movementType: point.movementType === MovementType.RELATIVE
-      ? MovementType.RELATIVE : MovementType.ABSOLUTE
-  }));
-  actions = (data.actions || []).map(action => ({
-    point: +action.point,
-    name: action.name,
-    value: String(action.value ?? '')
-  }));
-  scriptCommands = (data.scriptCommands || []).map(action => ({
-    name: action.name,
-    value: String(action.value ?? '')
-  }));
-  $('name').value = data.name || 'override-routine';
-  $('mode').value = data.mode || 'GAME';
-  $('route').value = data.route || 'BOOMERANG';
-  $('backwards').checked = !!data.backwards;
-  $('speed').value = data.speed || 100;
-  selected = 0;
-  selectedStep = -1;
-  drag = null;
-  resetSim();
-  setStatus('DRAFT LOADED');
-  return true;
-}
-
-function parseRoutine(text, fileName = 'imported-routine') {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
-  let inside = false;
-  const loaded = [];
-  const importedActions = [];
-  const commands = [];
-  let name = fileName.replace(/\.[^.]+$/, '');
-  let route = 'BOOMERANG';
-  let mode = 'GAME';
-  let speed = 100;
-
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (line.startsWith('#PATH-POINTS-START')) {
-      inside = true;
-      name = line.slice('#PATH-POINTS-START'.length).trim() || name;
-      continue;
-    }
-    if (line.startsWith('#PATH.JERRYIO-DATA')) inside = false;
-    if (line.startsWith('#AUTON-MODE')) mode = line.split(/\s+/)[1] || mode;
-    if (line.startsWith('#AUTON-ROUTE')) route = line.split(/\s+/)[1] || route;
-    if (line.startsWith('#AUTON-ACTION')) {
-      const parts = line.split(/\s+/);
-      if (parts.length >= 3) importedActions.push({
-        point: +parts[1],
-        name: parts[2],
-        value: parts.slice(3).join(' ')
-      });
-      continue;
-    }
-    if (line.startsWith('#AUTON-COMMAND')) {
-      const parts = line.split(/\s+/);
-      if (parts.length >= 2) commands.push({
-        name: parts[1],
-        value: parts.slice(2).join(' ')
-      });
-      continue;
-    }
-    if (!inside || !line || line[0] === '#') continue;
-
-    const fields = line.split(',').map(Number);
-    if (fields.length >= 3 && fields.slice(0, 3).every(Number.isFinite)) {
-      loaded.push({
-        x: fields[0],
-        y: fields[1],
-        h: Number.isFinite(fields[3]) ? wrap(fields[3]) : null,
-        movementType: MovementType.ABSOLUTE
-      });
-      speed = fields[2] || speed;
-    }
-  }
-
-  if (!loaded.length) throw new Error('No sampled PATH.JERRYIO points were found.');
-  loaded.forEach((point, index) => {
-    if (point.h === null) {
-      const other = loaded[index + 1] || loaded[index - 1] || point;
-      point.h = wrap(Math.atan2(other.x - point.x, other.y - point.y) * 180 / Math.PI);
-    }
-  });
-  restore({
-    name,
-    mode,
-    route,
-    speed,
-    points: loaded,
-    actions: importedActions,
-    scriptCommands: commands
-  });
-  setStatus(`IMPORTED · ${commands.length ? 'SCRIPT' : loaded.length + ' POINTS'}`);
-}
-
-function exportText() {
-  const name = $('name').value.replace(/[^a-z0-9_-]/gi, '-') || 'override-routine';
-  const speed = +$('speed').value || 100;
-  let text =
-    `#BATMAN-AUTON V1\n#AUTON-MODE ${$('mode').value}\n` +
-    `${scriptCommands.length ? '#AUTON-SCRIPT V1\n' : ''}` +
-    `#AUTON-ROUTE ${$('route').value}\n` +
-    `${$('backwards').checked ? '#AUTON-BACKWARDS 1\n' : ''}` +
-    `#PATH-POINTS-START ${name}\n`;
-  // Script routines keep a single start pose. Drive/turn steps stay as
-  // #AUTON-COMMAND lines so the robot executes them as registered steps.
-  const startPoint = points[0] || {x: 0, y: 0, h: 0};
-  const exportPoints = scriptCommands.length ? [startPoint] : resolvedPoints();
-  text += exportPoints
-    .map(point => `${point.x.toFixed(3)},${point.y.toFixed(3)},${speed},${point.h.toFixed(1)}`)
-    .join('\n') + '\n';
-  (scriptCommands.length ? scriptCommands : actions).forEach(action => {
-    text += scriptCommands.length
-      ? `#AUTON-COMMAND ${action.name}${action.value !== '' ? ' ' + action.value : ''}\n`
-      : `#AUTON-ACTION ${action.point} ${action.name}${action.value !== '' ? ' ' + action.value : ''}\n`;
-  });
-  return text +
-    '#PATH.JERRYIO-DATA {"format":"path.jerryio v0.1","note":"Batman Auton Designer Override"}\n';
-}
-
-$('export').onclick = () => {
-  const name = $('name').value.replace(/[^a-z0-9_-]/gi, '-') || 'override-routine';
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([exportText()], {type: 'text/plain'}));
-  link.download = name + '.auton.txt';
-  link.click();
-  URL.revokeObjectURL(link.href);
-  setStatus('EXPORTED');
-};
-$('load').onclick = () => $('fileInput').click();
-$('fileInput').onchange = event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      parseRoutine(reader.result, file.name);
-    } catch (error) {
-      setStatus('IMPORT FAILED');
-      alert(error.message);
-    }
-  };
-  reader.readAsText(file);
-  event.target.value = '';
-};
-$('saveLocal').onclick = () => {
-  localStorage.setItem('batman-auton-draft', JSON.stringify(draft()));
-  setStatus('DRAFT SAVED');
-};
-try {
-  const saved = JSON.parse(localStorage.getItem('batman-auton-draft'));
-  if (saved) restore(saved);
-} catch (error) {}
-['name', 'mode', 'route', 'speed'].forEach(id => {
-  $(id).onchange = () => {
-    setStatus('UNSAVED CHANGES');
-    draw();
-  };
-});
-window.addEventListener('error', event => {
-  alert('Page error: ' + (event.message || event.error));
-});
-
-function stripInactiveBranches(text, quadrant) {
-  const lines = text.split(/\r?\n/);
-  const stack = [];
-  const output = [];
-  for (const line of lines) {
-    const trimmed = line.trim();
-    const ifMatch = trimmed.match(/^#if\s+quadrant\s*==\s*(\d+)/);
-    const elifMatch = trimmed.match(/^#elif\s+quadrant\s*==\s*(\d+)/);
-    const elseMatch = trimmed === '#else';
-    const endifMatch = trimmed === '#endif';
-
-    if (ifMatch) {
-      const parentActive = stack.length ? stack[stack.length - 1].active : true;
-      stack.push({active: parentActive && (parseInt(ifMatch[1], 10) === quadrant), seenActive: false, parentActive});
-      if (stack[stack.length - 1].active) stack[stack.length - 1].seenActive = true;
-      continue;
-    }
-    if (elifMatch && stack.length) {
-      const frame = stack[stack.length - 1];
-      const nowActive = frame.parentActive && (parseInt(elifMatch[1], 10) === quadrant) && !frame.seenActive;
-      frame.active = nowActive;
-      if (nowActive) frame.seenActive = true;
-      continue;
-    }
-    if (elseMatch && stack.length) {
-      const frame = stack[stack.length - 1];
-      const nowActive = frame.parentActive && !frame.seenActive;
-      frame.active = nowActive;
-      if (nowActive) frame.seenActive = true;
-      continue;
-    }
-    if (endifMatch && stack.length) {
-      stack.pop();
-      continue;
-    }
-    const active = stack.every(frame => frame.active);
-    if (active) output.push(line);
-  }
-  return output.join('\n');
-}
-
-function applyFieldConfigText(text) {
-  try {
-    const qMatch = text.match(/#define\s+quadrant\s+(\d+)/);
-    const quadrant = qMatch ? parseInt(qMatch[1], 10) : 1;
-    const cleaned = stripInactiveBranches(text, quadrant);
-
-    const get = name => {
-      const m = cleaned.match(new RegExp(name + '\\s*=\\s*([^;]+);'));
-      return m ? m[1].trim() : null;
-    };
-    const evalHeading = expr => {
-      try {
-        const js = expr.replace(/math::TAU/g, '(Math.PI*2)').replace(/math::PI/g, 'Math.PI');
-        return Function('"use strict"; return (' + js + ');')();
-      } catch (e) {
-        return 0;
-      }
-    };
-
-    const parsedFieldLength = parseFloat(get('field_length'));
-    const parsedFieldWidth = parseFloat(get('field_width'));
-    const parsedStartX = parseFloat(get('start_position_x'));
-    const parsedStartY = parseFloat(get('start_position_y'));
-    const fieldLength = Number.isFinite(parsedFieldLength) ? parsedFieldLength : 144;
-    const fieldWidth = Number.isFinite(parsedFieldWidth) ? parsedFieldWidth : 144;
-    const startX = Number.isFinite(parsedStartX) ? parsedStartX : -72;
-    const startY = Number.isFinite(parsedStartY) ? parsedStartY : 0;
-    const headingExpr = get('start_heading');
-    const startHeading = headingExpr ? ((evalHeading(headingExpr) * 180 / Math.PI) + 360) % 360 : 0;
-
-    FIELD = {fieldLength, fieldWidth, startPositionX: startX, startPositionY: startY, startHeading, quadrant};
-    FIELD_HALF = fieldLength / 2;
-    if (points[0]) {
-      points[0].x = startX;
-      points[0].y = startY;
-      points[0].h = startHeading;
-    }
-    const startXInput = $('startX');
-    const startYInput = $('startY');
-    const startHInput = $('startH');
-    if (startXInput) startXInput.value = startX;
-    if (startYInput) startYInput.value = startY;
-    if (startHInput) startHInput.value = Math.round(startHeading);
-    view = {minX: -FIELD_HALF, minY: -FIELD_HALF, size: Math.max(fieldLength, fieldWidth)};
-    manualView = false;
-    draw();
-  } catch (error) {
-    console.warn('Could not parse field_config.hpp.', error);
-  }
-}
-
-async function loadFieldConfig() {
-  try {
-    const response = await fetch('../../include/localization/field_config.hpp');
-    if (!response.ok) throw new Error('Unable to fetch field_config.hpp');
-    const text = await response.text();
-    applyFieldConfigText(text);
-  } catch (error) {
-    console.warn('Could not fetch field_config.hpp automatically. Use the Load field config button or run a local server.', error);
-  }
-}
-
-// Manual fallback for browsers that block fetch() on file:// URLs.
-const loadFieldConfigButton = document.createElement('button');
-loadFieldConfigButton.textContent = 'Load field_config.hpp';
-loadFieldConfigButton.className = 'secondary';
-loadFieldConfigButton.style.width = 'auto';
-loadFieldConfigButton.style.marginLeft = '8px';
-loadFieldConfigButton.onclick = () => {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.hpp,.h,.txt';
-  input.onchange = event => {
-    const file = event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => applyFieldConfigText(reader.result);
-    reader.readAsText(file);
-  };
-  input.click();
-};
-document.querySelector('.toolbar').appendChild(loadFieldConfigButton);
-
-loadFieldConfig();
-resize();
 </script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="status">Loading Three.js and physics…</div>
+<div id="odo-hud" hidden></div>
+
+<!-- Top bar: title and menus, then score / timer / run buttons in the middle, version on the right -->
+<header id="bar">
+  <div id="bar-left">
+    <div id="title"><b>47874R BATMAN</b><span>Robot One · VEX V5 Override field, 1:1</span></div>
+    <nav id="menus" aria-label="Pages">
+      <button class="menu" data-page="p-controls">Controls</button>
+      <button class="menu" data-page="p-views">View</button>
+      <button class="menu" data-page="p-score">Score</button>
+      <button class="menu" data-page="p-keys">Keys</button>
+      <button class="menu" data-page="p-route">Route</button>
+      <button class="menu" data-page="p-measure">Measurements</button>
+      <button class="menu" data-page="p-settings">Settings</button>
+    </nav>
+  </div>
+  <div id="hud">
+    <div class="cell"><div id="score" class="num">0</div><div class="cap">points</div></div>
+    <div class="cell"><div id="timer" class="num">1:00</div><div id="run-state" class="cap">not running</div></div>
+    <button id="btn-run" title="Resets the field and starts the 60 second clock; you drive">Free run</button>
+    <button id="btn-run-route" aria-pressed="false" title="Reset the field and run the selected robot route with the 60 second clock">Run route</button>
+    <button id="btn-routine-library" title="Browse, open, or run a saved simulator routine">Routine library</button>
+  </div>
+  <div id="bar-right">
+    <div id="mode-switch" role="group" aria-label="Mode">
+      <button id="btn-mode-run" class="mode on">Run</button>
+      <button id="btn-mode-build" class="mode">Build</button>
+    </div>
+    <button class="menu" data-page="p-version" id="btn-version" title="Version history">v0.59</button>
+  </div>
+</header>
+
+<!-- Status line: always in view, also with every page closed -->
+<div id="status-line">Ready.</div>
+
+<!-- Pages: one per menu, only one open at a time (main.js) -->
+<div id="pages">
+  <section class="panel page min" id="p-controls">
+    <header><h3>Robot controls</h3></header>
+    <div class="body">
+      <div class="sub">Move by hand</div>
+      <label class="slider">Lift <input id="lift" type="range" min="0" max="2147" step="10" value="0"><output id="lift-o">0°</output></label>
+      <label class="slider">Claw <input id="claw" type="range" min="0" max="117.5" step="0.5" value="0"><output id="claw-o">0°</output></label>
+
+      <div class="sub">Scoring presets</div>
+      <div class="grid g2">
+        <button class="macro" data-macro="stow"><kbd>1</kbd>Intake pose</button>
+        <button class="macro" data-macro="grab" title="First press: claw to its highest angle. Back over a standing Pin and Cup. Second press: claw down to 90 and both come up together"><kbd>2</kbd>Pick up stack</button>
+        <button class="macro" data-macro="alliance"><kbd>3</kbd>Alliance Goal</button>
+        <button class="macro" data-macro="neutral"><kbd>4</kbd>Neutral Goal</button>
+        <button class="macro" data-macro="tall"><kbd>5</kbd>Midfield Goal</button>
+        <button class="macro" data-macro="toggle"><kbd>X</kbd>Toggle</button>
+        <button class="macro" data-macro="down"><kbd>[</kbd>Lower a step</button>
+        <button class="macro" data-macro="up"><kbd>]</kbd>Higher a step</button>
+      </div>
+      <div class="grid" style="margin-top:6px">
+        <button class="macro primary" data-macro="score" title="Claw rollers out and lift up together, so the object goes onto the Goal and the claw comes off it"><kbd>Space</kbd>Score: let go and lift clear</button>
+      </div>
+      <div class="sub">Intake and rollers</div>
+      <div class="grid g2">
+        <button id="btn-intake" class="macro" title="Intake and claw rollers in. Click to keep running, or hold E"><kbd>E</kbd>In</button>
+        <button id="btn-out" class="macro" title="Intake and claw rollers out. Claw down: back out of the front. Claw up: let go. Click to keep running, or hold Q"><kbd>Q</kbd>Out</button>
+      </div>
+      <div class="sub">Match load at a red Loader</div>
+      <div class="grid g3">
+        <button data-load="both" class="on">Pin + Cup</button>
+        <button data-load="pin">Pin only</button>
+        <button data-load="cup">Cup only</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-settings">
+    <header><h3>Settings</h3></header>
+    <div class="body">
+      <div class="sub">Picture</div>
+      <div class="grid g3">
+        <button data-quality="standard" title="One drawn pixel per screen pixel. Fastest">Standard</button>
+        <button data-quality="sharp" title="1.5 drawn pixels per screen pixel each way, averaged down: smoother edges and small parts">Sharp</button>
+        <button data-quality="ultra" title="2 drawn pixels per screen pixel each way. Smoothest, and the most work for the graphics card">Ultra</button>
+      </div>
+      <div class="sub">Lighting</div>
+      <div class="grid g2">
+        <button data-light="gym">Gym</button><button data-light="daylight">Daylight</button>
+        <button data-light="evening">Evening</button><button data-light="arena">Arena lights</button>
+      </div>
+      <label class="slider wide">Brightness <input id="set-bright" type="range" min="50" max="150" step="5" value="100"><output id="set-bright-o">100%</output></label>
+      <div class="sub">Background</div>
+      <div class="grid g3">
+        <button data-bg="studio">Dark studio</button><button data-bg="stadium">Stadium</button><button data-bg="tiles">Tiles</button>
+        <button data-bg="gym">Gym hall</button><button data-bg="sky">Open sky</button>
+      </div>
+      <div class="sub">Sound</div>
+      <div class="grid g2">
+        <button id="set-snd-robot" title="Drive motors, intake, claw rollers and lift">Motors &amp; mechanisms</button>
+        <button id="set-snd-score" title="A chime when the score goes up, a low tone when it goes down">Score sounds</button>
+      </div>
+      <label class="slider wide">Volume <input id="set-volume" type="range" min="0" max="100" step="5" value="50"><output id="set-volume-o">50%</output></label>
+      <div class="note">Sound starts after your first click or key press (browsers require that). These choices are kept for next time.</div>
+      <div class="sub">Robot model (GLB)</div>
+      <div class="grid g2">
+        <input id="robot-model-file" type="file" accept=".glb,model/gltf-binary" aria-label="Upload robot GLB model">
+        <button id="robot-model-reset" type="button" disabled>Use procedural model</button>
+      </div>
+      <div id="robot-model-name" class="note">Procedural JavaScript model active.</div>
+      <div class="note">GLB is fitted to the robot length, centered, and placed on the floor. Use local +X forward (intake), +Y up, +Z right. Uploads last until the page is reloaded.</div>
+      <div id="robot-model-animations" class="grid" style="margin-top:8px" hidden></div>
+      <div class="note">Position clips map from start to end of lift, claw, or intake-arm travel; flippers map one turn. Drive, intake, and roller clips loop while active. Animate mechanism joints only, not the robot root.</div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-version">
+    <header><h3>Version history</h3></header>
+    <div class="body"><ul id="version-list"></ul></div>
+  </section>
+
+  <section class="panel page min" id="p-views">
+    <header><h3>View</h3></header>
+    <div class="body">
+      <div class="grid g3">
+        <button data-view="iso">Field</button><button data-view="top">Top</button><button data-view="driver">Driver</button>
+        <button data-view="robot">Robot</button>
+        <button data-view="side">Side</button><button data-view="rear">Rear</button>
+        <button data-view="front">Front</button>
+      </div>
+      <div class="sub">Show</div>
+      <div class="grid g2">
+        <button id="btn-follow">Follow robot</button><button id="btn-studio">Robot only</button>
+        <button id="btn-limits">Size limits</button><button id="btn-zones">Zones</button>
+        <button id="btn-odo" class="on" title="A light blue outline on the tiles where the robot believes it is, and its odometry numbers at the bottom left">Odometry</button>
+        <button id="btn-ao">Soft shading</button><button id="btn-physics" class="on">Physics</button>
+        <button id="btn-tip" class="on" title="The robot can lift its wheels or go over when it accelerates hard with the lift up. The weights behind this are assumed">Tipping</button><button id="btn-shapes" title="Draws what the physics collides with: green for the robot's parts, orange for Goals and walls, blue for loose Pins and Cups">Collision shapes</button>
+      </div>
+      <div class="grid" style="margin-top:6px"><button id="btn-reset">Reset field and robot</button></div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-score">
+    <header><h3>Score detail</h3></header>
+    <div class="body">
+      <table id="score-table"></table>
+      <div class="sub">Toggles (seen from inside the field)</div>
+      <table id="toggle-table"></table>
+      <div class="note">A Toggle does not score by itself. A matching, seated colour owns its quadrant for yellow Pin halves once the robot is clear; red and blue halves score only in matching-colour quadrants.</div>
+      <div class="sub">Goals</div>
+      <table id="goal-table"></table>
+      <div class="note">Skills rules SC2–SC6 and RSC3, game manual v2.1. Yellow halves only count when the Toggle in that quadrant shows the quadrant's colour.</div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-keys">
+    <header><h3>Controls</h3></header>
+    <div class="body">
+      <div class="sub">VEX controller</div>
+      <div id="gamepad-status" class="controller-status" role="status" aria-live="polite" data-connected="false">No controller detected</div>
+      <div class="keys" style="margin-top:8px">
+        <span>Left stick up / down</span><span>drive forward / back</span>
+        <span>Right stick left / right</span><span>turn</span>
+        <span>R1 / R2</span><span>intake in / out</span>
+        <span>L1 / L2</span><span>lift up / down</span>
+        <span>D-pad up / right / down</span><span>claw presets</span>
+        <span>B / Y</span><span>score / standing-Pin pick-up</span>
+      </div>
+      <div class="note">Keep this tab focused. The browser must expose the controller as a gamepad; if more than one is connected, a VEX-named controller is preferred.</div>
+      <div class="sub">Keyboard</div>
+      <div class="keys">
+        <span><kbd>W</kbd> <kbd>S</kbd> <kbd>↑</kbd> <kbd>↓</kbd></span><span>drive forward / back</span>
+        <span><kbd>A</kbd> <kbd>D</kbd> <kbd>←</kbd> <kbd>→</kbd></span><span>turn</span>
+        <span><kbd>Shift</kbd></span><span>half stick, for fine moves</span>
+        <span><kbd>E</kbd></span><span>intake and claw rollers in (hold); at a red Loader this match-loads</span>
+        <span><kbd>Q</kbd></span><span>intake and claw rollers out: back out of the front with the claw down, let go with it up</span>
+        <span><kbd>Space</kbd></span><span>score: let go and lift clear (hold to keep lifting)</span>
+        <span><kbd>R</kbd> <kbd>F</kbd></span><span>lift up / down</span>
+        <span><kbd>T</kbd> <kbd>G</kbd></span><span>claw up / down</span>
+        <span><kbd>2</kbd></span><span>stack pick-up: first press raises the claw to its highest angle, second press brings it down on a standing Pin and Cup</span>
+        <span><kbd>1</kbd> <kbd>3</kbd>–<kbd>5</kbd></span><span>intake pose; Goal presets that set the height for the real stack</span>
+        <span><kbd>[</kbd> <kbd>]</kbd></span><span>nudge the preset one step down / up</span>
+        <span><kbd>X</kbd></span><span>spin the flippers half a turn: one face on a Toggle in reach</span>
+        <span><kbd>H</kbd></span><span>hide / show the top bar, status line and open page</span>
+        <span><kbd>Esc</kbd></span><span>close the open page</span>
+      </div>
+      <div class="note">Drag to orbit, wheel to zoom, right-drag to pan.</div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-route">
+    <header><h3>Robot autonomous routine</h3></header>
+    <div class="body">
+      <div class="note">These files use the same PATH.JERRYIO points and registered actions that the robot loads from static/.</div>
+      <div class="grid g2" id="route-picks"></div>
+      <div class="note" id="route-note">Reading the route file…</div>
+      <ol id="route-list" class="route"></ol>
+      <div class="route-callout"><strong>One run control</strong><span>Choose a route here, then use <b>Run route</b> in the top bar. The same control becomes Stop route while it is running.</span></div>
+      <button id="btn-route-reload" class="route-reload">Reload selected routine</button>
+      <div class="grid g2">
+        <button id="btn-route-open">Open .auton.txt from computer</button>
+        <input id="route-file" type="file" accept=".txt,.auton.txt" hidden>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-build">
+    <header><h3>Build auton</h3></header>
+    <div class="body">
+      <div class="build-intro"><strong>Plan, tune, export.</strong><span>Build from field waypoints or record a drive. Saved routines stay in this browser.</span></div>
+      <div id="build-body"></div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-measure">
+    <header><h3>Model measurements (in)</h3></header>
+    <div class="body"><table id="measure"></table></div>
+  </section>
+</div>
+
+<dialog id="build-routine-dialog" class="panel" aria-labelledby="build-routine-title">
+  <div class="routine-dialog-header">
+    <h2 id="build-routine-title">Open routine</h2>
+    <button id="build-routine-close" type="button" aria-label="Close routine explorer">Close</button>
+  </div>
+  <div class="routine-dialog-body">
+    <label for="build-routine-search">Search saved routines</label>
+    <input id="build-routine-search" type="search" autocomplete="off" placeholder="Type a routine name">
+    <div id="build-routine-list" role="list"></div>
+  </div>
+</dialog>
+<input id="build-routine-file" type="file" accept=".txt,.auton.txt" hidden>
+
+<script type="module" src="./src/main.js"></script>
+</body>
 </html>

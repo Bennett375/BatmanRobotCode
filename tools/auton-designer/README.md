@@ -1,49 +1,97 @@
-# Override autonomous designer
+# Batman 3D Autonomous Studio
 
-Open `index.html` in any modern browser. It is dependency-free and runs entirely
-locally. Draw or drag the spine points, select either LemLib boomerang motion or
-turn-drive-turn motion, attach a registered mechanism action, then download the
-routine into this project's `static/` folder.
+This is the project's 3D robot simulator and autonomous editor. It replaces the
+old 2D routine designer and uses the robot's existing `.auton.txt` format for
+imports, exports, and simulator playback.
 
-Use **Import routine** to open an existing project `.auton.txt` or sampled
-PATH.JERRYIO export. The importer reads its point section, headings, speed,
-route/match directives, action directives, and script commands. **Save draft**
-stores the editable routine in this browser only; **Download routine** creates
-the robot file for `static/`.
+## Run locally
 
-`static/override-game.auton.txt` and `static/override-skills.auton.txt` are
-editable starting routines in the new format. Select routine number 5 or 6,
-respectively, to run them; tune their coordinates for the robot's actual start
-pose before using them on a field.
+From the repository root, start the included local server:
 
-The current Robot One lambda routines are also faithfully migrated as ordered
-script routines: `static/current-full-points.auton.txt`,
-`static/current-skills.auton.txt`, and `static/current-single-point.auton.txt`.
-They retain relative drives, turns, delays, and mechanism calls through
-`#AUTON-COMMAND` entries, so no unknown absolute field pose is invented.
-
-Script `drive` commands are drawn as editable field points even though they stay
-`#AUTON-COMMAND drive <inches>` steps in the exported file. Each point inherits
-the heading established by the preceding `turn` commands. Drag a drive point
-along its heading axis to change that command's distance; perpendicular motion
-is ignored. Clicking an empty part of the field appends a new `drive` step from
-the current end pose, and the simulation follows the same drive/turn sequence.
-The single point in the `#PATH-POINTS-START` section is the script's start pose.
-
-The output keeps the project’s existing `#PATH-POINTS-START` point schema. The
-additional comment directives are deliberately ignored by PATH.JERRYIO and are
-read by `AutonQueue`:
-
-```
-#AUTON-MODE GAME
-#AUTON-ROUTE BOOMERANG
-#AUTON-ACTION 3 intake_in
+```powershell
+.\tools\auton-designer\serve.ps1
 ```
 
-Actions may carry numeric arguments after their name. For example,
-`#AUTON-ACTION 3 wait 100` waits 100 ms; `intake_in 80` runs that action at
-80. Register value-aware behavior with `register_parameterized_action`.
+Open <http://localhost:18765/tools/auton-designer/>. Press Ctrl+C in the server
+terminal to stop it. If PowerShell blocks the script, run this alternative from
+the repository root:
 
-An action name must be registered with `AutonRoutine::register_named_action` in
-robot code. This is intentional: routine files select safe, compiled functions;
-they never run arbitrary text. Ordinary lambda-based `AutonRoutine`s still work.
+```powershell
+python -m http.server 18765 --bind 127.0.0.1
+```
+
+The simulator loads Three.js and Rapier from jsDelivr, so an internet
+connection is required. Opening `index.html` directly as a `file://` URL is not
+supported by browsers because browsers block ES modules from local files.
+
+## Desktop app (Windows)
+
+The desktop app uses the same studio and robot routines as the localhost
+website. It starts its own loopback-only server on an available port, so Python
+is not required and the browser website remains available separately.
+
+From `tools/auton-designer/`, install the desktop dependencies and launch the
+app:
+
+```powershell
+npm install
+npm run desktop
+```
+
+To create a Windows installer, run:
+
+```powershell
+npm run desktop:dist
+```
+
+The installer is written to `release/`. The desktop app, like the website,
+needs an internet connection to load Three.js and Rapier from jsDelivr.
+
+## Drive with a controller
+
+Connect the VEX controller to the computer and keep the simulator tab focused.
+The **Controls** page shows whether the browser detects it. The left stick
+drives forward and backward; the right stick steers. R1/R2 control the intake,
+L1/L2 control the lift, the D-pad selects claw presets, B scores, and Y starts
+the standing-Pin pick-up action. If multiple gamepads are connected, a
+VEX-named controller is preferred. The browser must expose the controller
+through its Gamepad API for these controls to work.
+
+## Edit and export
+
+1. Select **Build** and open the **Build auton** page.
+2. Click the field to add waypoints; drag a waypoint to move it. **Save routine**
+   stores an editable draft in this browser.
+3. Set the autonomous mode, route controller, direction, and maximum motor
+   command. **Download robot routine** exports a `.auton.txt` file.
+4. To revise an existing point-based robot routine, use **Import .auton.txt**.
+   Imported `#AUTON-ACTION` directives are retained. Script-only routines can
+   be previewed from the Route page but are not editable as field waypoints.
+
+The export uses centered robot-field coordinates, PATH.JERRYIO headings, and
+the directives read by `AutonQueue` in `src/autonomous/auton_queue.cpp`.
+Recorded motion and mechanism timing are simulator-only; the robot export is a
+sequence of waypoint targets and retained registered actions.
+
+The Route page loads the same files from `static/` that are embedded into the
+robot program. It can also open a downloaded `.auton.txt` directly for a
+simulator preview. Select the robot file in the Route page, then use **Run
+route** in the top bar to start or stop it. **Routine library** opens locally
+saved simulator drafts, which are separate from robot asset files. Unsupported
+robot actions are reported rather than silently skipped.
+
+## Run an exported routine on the robot
+
+The V5 program does not load files directly from this browser. PROS embeds the
+files named by `ASSET(...)` at build time:
+
+1. Copy the downloaded file into `static/`, replacing
+   `override-game.auton.txt` or `override-skills.auton.txt`.
+2. In `src/main.cpp`, select autonomous routine `5` (game) or `6` (skills) with
+   `robot_one_routine_number`.
+3. Build and upload the PROS program. The robot's `AutonQueue` parses and runs
+   the embedded routine, and only calls mechanism actions registered in robot
+   code.
+
+Do not run a newly edited path on a competition robot until its coordinates,
+headings, speeds, and mechanism actions have been reviewed and tested safely.

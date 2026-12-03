@@ -27,22 +27,6 @@ constexpr double kMinCalibrationObservability = 0.005;
 
 using DistanceSensors = std::array<std::unique_ptr<pros::Distance>, 4>;
 
-DistanceSensors create_distance_sensors(const OdometryConfig& config) {
-    DistanceSensors sensors;
-    if (!config.use_distance_sensors) {
-        return sensors;
-    }
-
-    for (std::size_t i = 0; i < sensors.size(); ++i) {
-        const int port = config.distance_sensors[i].port;
-        if (port > 0) {
-            sensors[i].reset(
-                new pros::Distance(static_cast<std::uint8_t>(port)));
-        }
-    }
-    return sensors;
-}
-
 bool valid_distance_reading(double reading_mm) {
     return std::isfinite(reading_mm) && reading_mm >= 0.0 &&
            reading_mm <= kMaxDistanceReadingMm;
@@ -54,16 +38,17 @@ bool valid_distance_range(double range_inches) {
 }
 
 /** Expected range to the nearest field edge along a sensor's ray. */
-bool predicted_distance(const DistanceSensorConfig& sensor,
+bool predicted_distance(const DistanceSensor& sensor,
                         double x, double y, double heading,
                         double& distance) {
     const double cosine = std::cos(heading);
     const double sine = std::sin(heading);
-    const double offset_x = sensor.offset.x.get_value();
-    const double offset_y = sensor.offset.y.get_value();
+    const math::Point sensor_offset = sensor.offset();
+    const double offset_x = sensor_offset.x.get_value();
+    const double offset_y = sensor_offset.y.get_value();
     const double sensor_x = x + cosine * offset_x - sine * offset_y;
     const double sensor_y = y + sine * offset_x + cosine * offset_y;
-    const double ray_heading = heading + sensor.mounting_angle.get_value();
+    const double ray_heading = heading + sensor.mounting_angle().get_value();
     const double ray_x = std::cos(ray_heading);
     const double ray_y = std::sin(ray_heading);
     const double half_length = field_length.get_value() * 0.5;
@@ -202,7 +187,6 @@ Odometry::Odometry(MotorGroup& left_motors_, MotorGroup& right_motors_,
       tracking_wheel(tracking_wheel_),
       mode_(mode),
       config_(config),
-      distance_sensors_(create_distance_sensors(config)),
       initial_pos_(start_pos),
       initial_heading_(config.start_heading),
       curr_pose_(),
@@ -213,8 +197,6 @@ Odometry::Odometry(MotorGroup& left_motors_, MotorGroup& right_motors_,
       sensors_initialized_(false),
       filter_initialized_(false),
       imu_available_(false),
-      distance_sensor_calibration_complete_(
-          !config.calibrate_distance_sensor_offsets),
       prev_left_position_(std::numeric_limits<double>::quiet_NaN()),
       prev_right_position_(std::numeric_limits<double>::quiet_NaN()),
       prev_track_distance_(std::numeric_limits<double>::quiet_NaN()),
@@ -240,20 +222,6 @@ Odometry::Odometry(MotorGroup& left_motors_, MotorGroup& right_motors_,
         std::max(0.0, config_.initial_heading_sigma.get_value());
     config_.particle_motion_noise_scale =
         std::max(0.0, config_.particle_motion_noise_scale);
-    if (config_.calibrate_distance_sensor_offsets) {
-        for (std::size_t i = 0; i < distance_sensors_.size(); ++i) {
-            DistanceSensorCalibrationState& state =
-                distance_sensor_calibration_states_[i];
-            state.ready = distance_sensors_[i] == nullptr;
-            state.estimated_offset = config_.distance_sensors[i].offset;
-        }
-        distance_sensor_calibration_complete_ = std::all_of(
-            distance_sensor_calibration_states_.begin(),
-            distance_sensor_calibration_states_.end(),
-            [](const DistanceSensorCalibrationState& state) {
-                return state.ready;
-            });
-    }
 
     curr_pose_.position = initial_pos_;
     curr_pose_.heading = initial_heading_;
@@ -437,12 +405,11 @@ void Odometry::update() {
     const double raw_imu_heading = imu.heading().get_value();
     std::array<double, 4> distance_readings;
     distance_readings.fill(std::numeric_limits<double>::quiet_NaN());
-    for (std::size_t i = 0; i < distance_sensors_.size(); ++i) {
-        if (distance_sensors_[i] != nullptr) {
-            const double reading_mm = distance_sensors_[i]->get_distance();
-            if (valid_distance_reading(reading_mm)) {
-                distance_readings[i] = reading_mm / kMillimetersPerInch;
-            }
+    for (std::size_t i = 0; i < config_.distance_sensors.size(); ++i) {
+        const double reading_inches =
+            config_.distance_sensors[i].read_inches();
+        if (std::isfinite(reading_inches)) {
+            distance_readings[i] = reading_inches;
         }
     }
 
@@ -618,13 +585,7 @@ void Odometry::update() {
         return;
     }
 
-    const bool calibrating_distance_offsets =
-        config_.calibrate_distance_sensor_offsets &&
-        !distance_sensor_calibration_complete_;
     std::array<double, 4> correction_readings = distance_readings;
-    if (calibrating_distance_offsets) {
-        correction_readings.fill(std::numeric_limits<double>::quiet_NaN());
-    }
 
     SolveStatus correction_status = SolveStatus::Success;
 
@@ -652,7 +613,7 @@ void Odometry::update() {
             }
         }
 
-        if (!calibrating_distance_offsets) {
+        {
             const SolveStatus distance_status =
                 correct_distance_sensors(distance_readings);
             if (distance_status != SolveStatus::Success &&
@@ -669,10 +630,6 @@ void Odometry::update() {
         curr_pose_ = dead_reckoned;
         initialize_filters();
         last_status_ = SolveStatus::NumericalFailure;
-    }
-
-    if (filter_state_published && calibrating_distance_offsets) {
-        collect_distance_sensor_calibration(distance_readings);
     }
 
     publish_snapshot();
@@ -876,7 +833,7 @@ SolveStatus Odometry::correct_distance_sensors(
 
     for (std::size_t i = 0; i < readings.size(); ++i) {
         if (!valid_distance_range(readings[i]) ||
-            distance_sensors_[i] == nullptr) {
+            !config_.distance_sensors[i].has_device()) {
             continue;
         }
 
@@ -960,142 +917,6 @@ SolveStatus Odometry::correct_distance_sensors(
     return SolveStatus::Success;
 }
 
-void Odometry::collect_distance_sensor_calibration(
-    const std::array<double, 4>& readings) {
-    if (distance_sensor_calibration_complete_) {
-        return;
-    }
-
-    const double x = curr_pose_.position.x.get_value();
-    const double y = curr_pose_.position.y.get_value();
-    const double heading = curr_pose_.heading.get_value();
-
-    for (std::size_t i = 0; i < distance_sensors_.size(); ++i) {
-        DistanceSensorCalibrationState& state =
-            distance_sensor_calibration_states_[i];
-        if (distance_sensors_[i] == nullptr || state.ready) {
-            continue;
-        }
-
-        if (!valid_distance_range(readings[i])) {
-            continue;
-        }
-
-        if (state.has_last_pose) {
-            const double dx = x - state.last_pose.position.x.get_value();
-            const double dy = y - state.last_pose.position.y.get_value();
-            const double heading_delta =
-                wrap_to_pi(heading - state.last_pose.heading.get_value());
-            if (std::hypot(dx, dy) < kDistanceCalibrationPositionStep &&
-                std::abs(heading_delta) < kDistanceCalibrationHeadingStep) {
-                continue;
-            }
-        }
-
-        double predicted = 0.0;
-        if (!predicted_distance(config_.distance_sensors[i], x, y,
-                                heading, predicted) ||
-            predicted > kMaxDistanceReadingMm / kMillimetersPerInch) {
-            continue;
-        }
-
-        constexpr double derivative_step = 1e-3;
-        const DistanceSensorConfig& sensor = config_.distance_sensors[i];
-        double offset_derivatives[2] = {};
-        bool derivatives_valid = true;
-        for (std::size_t dimension = 0; dimension < 2; ++dimension) {
-            DistanceSensorConfig plus_sensor = sensor;
-            DistanceSensorConfig minus_sensor = sensor;
-            if (dimension == 0) {
-                plus_sensor.offset.x += derivative_step;
-                minus_sensor.offset.x -= derivative_step;
-            } else {
-                plus_sensor.offset.y += derivative_step;
-                minus_sensor.offset.y -= derivative_step;
-            }
-
-            double plus_distance = 0.0;
-            double minus_distance = 0.0;
-            if (!predicted_distance(plus_sensor, x, y, heading,
-                                    plus_distance) ||
-                !predicted_distance(minus_sensor, x, y, heading,
-                                    minus_distance)) {
-                derivatives_valid = false;
-                break;
-            }
-            offset_derivatives[dimension] =
-                (plus_distance - minus_distance) / (2.0 * derivative_step);
-        }
-        if (!derivatives_valid) {
-            continue;
-        }
-
-        const double residual = readings[i] - predicted;
-        if (!std::isfinite(residual) ||
-            std::abs(residual) > kMaxCalibrationResidual) {
-            continue;
-        }
-
-        const double absolute_residual = std::abs(residual);
-        const double weight =
-            absolute_residual > kCalibrationHuberResidual
-                ? kCalibrationHuberResidual / absolute_residual
-                : 1.0;
-        const double derivative_x = offset_derivatives[0];
-        const double derivative_y = offset_derivatives[1];
-        state.normal_xx += weight * derivative_x * derivative_x;
-        state.normal_xy += weight * derivative_x * derivative_y;
-        state.normal_yy += weight * derivative_y * derivative_y;
-        state.rhs_x += weight * derivative_x * residual;
-        state.rhs_y += weight * derivative_y * residual;
-        ++state.sample_count;
-        state.last_pose = curr_pose_;
-        state.has_last_pose = true;
-
-        if (state.sample_count < kDistanceSensorCalibrationSamples) {
-            continue;
-        }
-
-        const double trace = state.normal_xx + state.normal_yy;
-        const double determinant =
-            state.normal_xx * state.normal_yy -
-            state.normal_xy * state.normal_xy;
-        if (trace <= kMinVariance ||
-            determinant / (trace * trace) <
-                kMinCalibrationObservability) {
-            continue;
-        }
-
-        const double offset_delta_x =
-            (state.normal_yy * state.rhs_x -
-             state.normal_xy * state.rhs_y) /
-            determinant;
-        const double offset_delta_y =
-            (state.normal_xx * state.rhs_y -
-             state.normal_xy * state.rhs_x) /
-            determinant;
-        state.estimated_offset =
-            math::Point(sensor.offset.x + offset_delta_x,
-                        sensor.offset.y + offset_delta_y);
-        state.ready = true;
-    }
-
-    for (std::size_t i = 0; i < distance_sensors_.size(); ++i) {
-        if (!distance_sensor_calibration_states_[i].ready) {
-            return;
-        }
-    }
-
-    for (std::size_t i = 0; i < distance_sensors_.size(); ++i) {
-        if (distance_sensors_[i] != nullptr) {
-            config_.distance_sensors[i].offset =
-                distance_sensor_calibration_states_[i].estimated_offset;
-        }
-    }
-
-    distance_sensor_calibration_complete_ = true;
-}
-
 SolveStatus Odometry::correct_mcl(double track_forward, bool has_track,
                                   double measured_heading, bool has_heading,
                                   const std::array<double, 4>&
@@ -1109,7 +930,7 @@ SolveStatus Odometry::correct_mcl(double track_forward, bool has_track,
     std::size_t distance_count = 0;
     for (std::size_t i = 0; i < distance_readings.size(); ++i) {
         has_distance[i] =
-            distance_sensors_[i] != nullptr &&
+            config_.distance_sensors[i].has_device() &&
             valid_distance_range(distance_readings[i]);
         distance_count += static_cast<std::size_t>(has_distance[i]);
     }
@@ -1430,29 +1251,6 @@ bool Odometry::initialized() const {
     return published_initialized_;
 }
 
-bool Odometry::distance_sensor_calibration_active() const {
-    ScopedLock lock(state_mutex_);
-    return config_.use_distance_sensors &&
-           config_.calibrate_distance_sensor_offsets &&
-           !distance_sensor_calibration_complete_;
-}
-
-bool Odometry::distance_sensor_calibration_complete() const {
-    ScopedLock lock(state_mutex_);
-    return config_.use_distance_sensors &&
-           config_.calibrate_distance_sensor_offsets &&
-           distance_sensor_calibration_complete_;
-}
-
-std::array<math::Point, 4> Odometry::distance_sensor_offsets() const {
-    ScopedLock lock(state_mutex_);
-    std::array<math::Point, 4> offsets;
-    for (std::size_t i = 0; i < offsets.size(); ++i) {
-        offsets[i] = config_.distance_sensors[i].offset;
-    }
-    return offsets;
-}
-
 Matrix Odometry::covariance() const {
     ScopedLock lock(snapshot_mutex_);
     return published_covariance_;
@@ -1474,5 +1272,27 @@ SolveStatus Odometry::last_status() const {
     ScopedLock lock(snapshot_mutex_);
     return published_status_;
 }
+
+
+
+int DistanceSensor::port() const { return port_; }
+
+math::Point DistanceSensor::offset() const { return offset_; }
+
+math::angle<> DistanceSensor::mounting_angle() const { return mounting_angle_; }
+
+pros::Distance* DistanceSensor::device() const { return device_.get(); }
+
+bool DistanceSensor::has_device() const { return device_ != nullptr; }
+
+double DistanceSensor::read_inches() const {
+    if (device_ == nullptr) return std::numeric_limits<double>::quiet_NaN();
+    const double reading_mm = device_->get_distance();
+    if (!valid_distance_reading(reading_mm)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return reading_mm / kMillimetersPerInch;
+}
+
 
 }  // namespace localization

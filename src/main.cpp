@@ -92,27 +92,19 @@ inline constexpr double tracking_wheel_radius = 1.0;
 // Zero for a wheel mounted in the middle of the robot.
 inline constexpr double tracking_wheel_lateral_offset = 0.0;
 
-// Configure ports and full robot-center-relative sensor positions. Offsets
-// are inches in the robot frame (x forward, y left); mounting angles are
-// radians.
-inline constexpr int distance_sensor_x_left_port = 13;
-inline constexpr int distance_sensor_x_right_port = 19;
-inline constexpr int distance_sensor_y_forward_port = 18;
-inline constexpr int distance_sensor_y_backward_port = 16;
-inline constexpr double distance_sensor_x_left_offset_x = 0.0;
-inline constexpr double distance_sensor_x_left_offset_y = 0.0;
-inline constexpr double distance_sensor_x_right_offset_x = 0.0;
-inline constexpr double distance_sensor_x_right_offset_y = 0.0;
-inline constexpr double distance_sensor_y_forward_offset_x = 7.878;
-inline constexpr double distance_sensor_y_forward_offset_y = 0.0;
-inline constexpr double distance_sensor_y_backward_offset_x = 7;
-inline constexpr double distance_sensor_y_backward_offset_y = 3.;
 // Set false to disable all four sensors without changing their port settings.
 inline constexpr bool use_distance_sensors = false;
 
-// Direct sensor access for autonomous routines that need a live distance
-// reading without going through odometry.
-inline pros::Distance distance_sensor_y_forward(distance_sensor_y_forward_port);
+// Robot-center-relative range sensors. These objects own their underlying
+// devices and replace the previous loose port/offset constants.
+inline localization::DistanceSensor distance_sensor_x_left(
+    use_distance_sensors ? 13 : 0, math::Point(0.0, 0.0), math::PI / 2.0);
+inline localization::DistanceSensor distance_sensor_x_right(
+    use_distance_sensors ? 19 : 0, math::Point(0.0, 0.0), -math::PI / 2.0);
+inline localization::DistanceSensor distance_sensor_y_forward(
+    use_distance_sensors ? 18 : 0, math::Point(7.878, 0.0), 0.0);
+inline localization::DistanceSensor distance_sensor_y_backward(
+    use_distance_sensors ? 16 : 0, math::Point(7.0, 3.0), math::PI);
 
 // 0 builds normal autonomous; pass -DDISTANCE_SENSOR_CALIBRATION_MODE=1 to
 // calibrate distance-sensor offsets during Driver Control.
@@ -123,9 +115,6 @@ inline pros::Distance distance_sensor_y_forward(distance_sensor_y_forward_port);
     DISTANCE_SENSOR_CALIBRATION_MODE != 1
 #error "DISTANCE_SENSOR_CALIBRATION_MODE must be 0 or 1"
 #endif
-inline constexpr bool calibrate_distance_sensor_offsets =
-    DISTANCE_SENSOR_CALIBRATION_MODE == 1;
-
 // Hardware Component Initialization
 inline hardware::Motor drive_motor_1(
 #if ACTIVE_ROBOT == 1
@@ -267,6 +256,7 @@ void register_designer_actions() {
                 math::angle<math::AngleUnits::DEGREES>(v[0]));
         });
     auton::AutonRoutine::register_parameterized_action("intake_in", [](const std::vector<double>& v) { intake.in(v.empty() ? 127.0 : v[0]); });
+    auton::AutonRoutine::register_parameterized_action("intake_out", [](const std::vector<double>& v) { intake.out(v.empty() ? 127.0 : v[0]); });
     auton::AutonRoutine::register_named_action("intake_stop", [] { intake.stop(); });
     auton::AutonRoutine::register_parameterized_action("roller_up", [](const std::vector<double>& v) { roller.up_async(v.empty() ? 127.0 : v[0]); });
     auton::AutonRoutine::register_parameterized_action("roller_down", [](const std::vector<double>& v) { roller.down(v.empty() ? 100.0 : v[0]); });
@@ -296,26 +286,9 @@ void register_designer_actions() {
 
 
 void odometry_task(void*) {
-    bool calibration_reported = false;
     while (true) {
         if (odometry != nullptr) {
             odometry->update();
-            if (!calibration_reported &&
-                odometry->distance_sensor_calibration_complete()) {
-                const std::array<math::Point, 4> offsets =
-                    odometry->distance_sensor_offsets();
-                const char* sensor_names[] = {
-                    "y-forward", "y-backward", "x-left", "x-right"};
-                for (std::size_t i = 0; i < offsets.size(); ++i) {
-                    debug::log::print(
-                        std::string("Calibrated ") + sensor_names[i] +
-                        " offset: x=" +
-                        std::to_string(offsets[i].x.get_value()) +
-                        " in, y=" +
-                        std::to_string(offsets[i].y.get_value()) + " in");
-                }
-                calibration_reported = true;
-            }
         }
         pros::delay(10);
     }
@@ -371,31 +344,12 @@ void initialize() {
     odometry_config.wheel_base = wheel_base;
     odometry_config.start_heading = localization::start_heading;
     odometry_config.distance_sensors = {{
-        {distance_sensor_y_forward_port,
-         math::Point(distance_sensor_y_forward_offset_x,
-                     distance_sensor_y_forward_offset_y),
-         0.0},
-        {distance_sensor_y_backward_port,
-         math::Point(distance_sensor_y_backward_offset_x,
-                     distance_sensor_y_backward_offset_y),
-         math::PI},
-        {distance_sensor_x_left_port,
-         math::Point(distance_sensor_x_left_offset_x,
-                     distance_sensor_x_left_offset_y),
-         math::PI / 2.0},
-        {distance_sensor_x_right_port,
-         math::Point(distance_sensor_x_right_offset_x,
-                     distance_sensor_x_right_offset_y),
-         -math::PI / 2.0},
+        distance_sensor_y_forward,
+        distance_sensor_y_backward,
+        distance_sensor_x_left,
+        distance_sensor_x_right,
     }};
     odometry_config.use_distance_sensors = use_distance_sensors;
-    odometry_config.calibrate_distance_sensor_offsets =
-        calibrate_distance_sensor_offsets && use_distance_sensors;
-    if (calibrate_distance_sensor_offsets && use_distance_sensors) {
-        debug::log::print(
-            "Distance sensor calibration enabled for Driver Control. Start "
-            "at the configured pose, visit multiple walls, and vary heading.");
-    }
 #if ACTIVE_ROBOT == 1
     odometry_config.encoder_distance_sigma = 1.0;
     odometry_config.tracking_wheel_sigma = 0.002;
@@ -610,22 +564,42 @@ void initialize() {
     auton::AutonRoutine routine;
     switch (robot_one_routine_number) {
         case 1:
-            routine = auton::AutonRoutine("static/current-full-points.auton.txt");
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        current_full_points_auton_txt.buf),
+                    current_full_points_auton_txt.size));
             break;
         case 2:
-            routine = auton::AutonRoutine("static/current-single-point.auton.txt");
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        current_single_point_auton_txt.buf),
+                    current_single_point_auton_txt.size));
             break;
         case 3:
-            routine = auton::AutonRoutine("static/current-skills.auton.txt");
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        current_skills_auton_txt.buf),
+                    current_skills_auton_txt.size));
             break;
         case 4:
             routine = toggle;
             break;
         case 5:
-            routine = auton::AutonRoutine("static/override-game.auton.txt");
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        override_game_auton_txt.buf),
+                    override_game_auton_txt.size));
             break;
         case 6:
-            routine = auton::AutonRoutine("static/override-skills.auton.txt");
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        override_skills_auton_txt.buf),
+                    override_skills_auton_txt.size));
             break;
         default:
             routine = blank_routine;

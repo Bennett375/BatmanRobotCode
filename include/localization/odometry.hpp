@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <cstdint>
 #include <memory>
 
@@ -46,17 +47,57 @@ enum class LocalizationMode {
 const char* localization_mode_name(LocalizationMode mode);
 
 /**
- * @brief A distance sensor's port and robot-relative mounting geometry.
+ * @brief A distance sensor and its robot-relative mounting geometry.
  *
- * The offset is measured from the robot center, where local +x is forward
- * and local +y is left. The mounting angle is relative to local +x, with
- * positive angles counterclockwise.
+ * The sensor owns its underlying range device. The offset is measured from
+ * the robot center, where local +x is forward and local +y is left. The
+ * mounting angle is relative to local +x, with positive angles
+ * counterclockwise.
  */
-struct DistanceSensorConfig {
-    int port = 0;
-    math::Point offset = math::Point();
-    math::angle<> mounting_angle = 0.0;
+class DistanceSensor {
+  public:
+    DistanceSensor() = default;
+
+    DistanceSensor(int port, math::Point offset = math::Point(),
+                   math::angle<> mounting_angle = 0.0)
+        : port_(port), offset_(offset), mounting_angle_(mounting_angle) {
+        if (port_ > 0) {
+            device_.reset(new pros::Distance(
+                static_cast<std::uint8_t>(port_)));
+        }
+    }
+
+    /** Port the sensor is plugged into, or 0 when unused. */
+    int port() const;
+    /** Robot-relative sensor offset. */
+    math::Point offset() const;
+    /** Sensor ray angle relative to robot-local +x. */
+    math::angle<> mounting_angle() const;
+
+    /** Underlying range device, or nullptr when no port is configured. */
+    pros::Distance* device() const;
+    /** Whether a range device is available. */
+    bool has_device() const;
+    /** Latest range reading in inches, or NaN when unavailable. */
+    double read_inches() const;
+
+    /** Raw PROS distance reading in millimeters, or NaN when unavailable. */
+    double get_distance() const {
+        if (device_ == nullptr) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+        return device_->get_distance();
+    }
+
+  private:
+    int port_ = 0;
+    math::Point offset_ = math::Point();
+    math::angle<> mounting_angle_ = 0.0;
+    std::shared_ptr<pros::Distance> device_;
 };
+
+/** Backwards-compatible alias for the previous configuration struct. */
+using DistanceSensorConfig = DistanceSensor;
 
 /**
  * @brief Hardware geometry and estimator tuning for Odometry.
@@ -91,15 +132,10 @@ struct OdometryConfig {
     /** Distance-sensor range noise, in inches. */
     math::fieldunit<> distance_sensor_sigma = 1.0;
 
-    /** Enable distance-sensor readings in calibration and pose corrections. */
+    /** Enable distance-sensor readings in pose corrections. */
     bool use_distance_sensors = false;
     /** Range sensors mounted along robot-local +x, -x, +y, and -y axes. */
     std::array<DistanceSensorConfig, 4> distance_sensors{};
-    /**
-     * Learn each sensor's robot-relative x/y offset from encoder/IMU odometry
-     * before using distance sensors for pose corrections.
-     */
-    bool calibrate_distance_sensor_offsets = false;
 
     /** Standard deviation of the starting x/y estimate. */
     math::fieldunit<> initial_position_sigma = 0.05;
@@ -282,15 +318,6 @@ class Odometry {
     /** Whether the sensor baselines and the selected filter are ready. */
     bool initialized() const;
 
-    /** Whether automatic distance-sensor offset calibration is still active. */
-    bool distance_sensor_calibration_active() const;
-
-    /** Whether the configured distance-sensor calibration has completed. */
-    bool distance_sensor_calibration_complete() const;
-
-    /** Current robot-relative distance-sensor offsets. */
-    std::array<math::Point, 4> distance_sensor_offsets() const;
-
     /** Full 3x3 [x, y, heading] covariance of the current estimate. */
     math::linalg::Matrix<double> covariance() const;
 
@@ -311,7 +338,6 @@ class Odometry {
 
     LocalizationMode mode_;
     OdometryConfig config_;
-    std::array<std::unique_ptr<pros::Distance>, 4> distance_sensors_;
 
     math::Point initial_pos_;
     math::angle<> initial_heading_;
@@ -325,22 +351,6 @@ class Odometry {
     bool sensors_initialized_;
     bool filter_initialized_;
     bool imu_available_;
-    static constexpr std::size_t kDistanceSensorCalibrationSamples = 20;
-    struct DistanceSensorCalibrationState {
-        double normal_xx = 0.0;
-        double normal_xy = 0.0;
-        double normal_yy = 0.0;
-        double rhs_x = 0.0;
-        double rhs_y = 0.0;
-        std::size_t sample_count = 0;
-        Pose last_pose{};
-        math::Point estimated_offset{};
-        bool has_last_pose = false;
-        bool ready = false;
-    };
-    bool distance_sensor_calibration_complete_;
-    std::array<DistanceSensorCalibrationState, 4>
-        distance_sensor_calibration_states_{};
     double prev_left_position_;
     double prev_right_position_;
     double prev_track_distance_;
