@@ -482,6 +482,22 @@
 </dialog>
 <input id="build-routine-file" type="file" accept=".txt,.auton.txt" hidden>
 
+<dialog id="rename-routine-dialog" class="panel" aria-labelledby="rename-routine-title">
+  <div class="routine-dialog-header">
+    <h2 id="rename-routine-title">Routine name</h2>
+    <button id="rename-routine-close" type="button" aria-label="Close rename dialog">Close</button>
+  </div>
+  <div class="routine-dialog-body">
+    <label for="rename-routine-name">Name your routine</label>
+    <input id="rename-routine-name" type="text" autocomplete="off" placeholder="Untitled routine">
+    <div id="rename-routine-error" style="color:#ff8b7b; font-size:11px; margin-top:6px; display:none;"></div>
+  </div>
+  <div class="routine-dialog-header" style="justify-content:flex-end; gap:8px; border-top:1px solid var(--line); border-bottom:none;">
+    <button id="rename-routine-cancel" type="button">Cancel</button>
+    <button id="rename-routine-save" type="button" class="build-primary">Save</button>
+  </div>
+</dialog>
+
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

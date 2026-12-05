@@ -8,7 +8,8 @@
 
 # PROS
 bin/
-.vscode/
+.vscode/*
+!.vscode/mcp.json
 .cache/
 compile_commands.json
 temp.log

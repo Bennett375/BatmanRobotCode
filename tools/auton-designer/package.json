@@ -8,11 +8,14 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "desktop": "electron .",
-    "desktop:dist": "electron-builder --win nsis"
+    "desktop:dist": "electron-builder --win nsis",
+    "mcp": "node desktop/mcp-server.mjs"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "electron": "^45.6.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "zod": "^4.6.7"
   },
   "overrides": {
     "minimatch": "^11.0.10",

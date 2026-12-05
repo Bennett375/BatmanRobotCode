@@ -1679,6 +1679,37 @@ const build = (() => {
     renderBuild();
     say(`Saved routine “${escapeHtml(name)}”.`, 4);
   }
+  // Custom dialog replacement for the browser's blocked prompt(). Resolves to the
+  // entered name, or null if cancelled / closed.
+  let resolveRename = null;
+  function promptRoutineName(currentName) {
+    return new Promise((resolve) => {
+      resolveRename = resolve;
+      const dialog = $('rename-routine-dialog');
+      const input = $('rename-routine-name');
+      const error = $('rename-routine-error');
+      input.value = currentName || '';
+      input.select();
+      error.style.display = 'none';
+      dialog.showModal();
+    });
+  }
+  function handleRenameSave() {
+    const input = $('rename-routine-name');
+    const error = $('rename-routine-error');
+    const name = input.value.trim();
+    if (!name) {
+      error.textContent = 'Please enter a routine name.';
+      error.style.display = 'block';
+      return;
+    }
+    $('rename-routine-dialog').close();
+    if (resolveRename) { resolveRename(name); resolveRename = null; }
+  }
+  function handleRenameCancel() {
+    $('rename-routine-dialog').close();
+    if (resolveRename) { resolveRename(null); resolveRename = null; }
+  }
   function startRecord() {
     if (state.recording) return;
     resetAll();
@@ -2286,8 +2317,11 @@ const build = (() => {
     };
     b('build-delete-selected', () => { if (state.selected !== null) { deleteWaypoint(state.selected); setSelected(null); } });
     b('build-select-none', () => { setSelected(null); });
-    b('build-new', newRoutine);
-    b('build-save', () => { const name = prompt('Routine name:', currentRoutineName()); if (name !== null) saveCurrent(name); });
+    b('build-new', async () => { const name = await promptRoutineName('Untitled'); if (name !== null) { state.draftName = name; newRoutine(); saveCurrent(name); } else { newRoutine(); saveCurrent('Untitled'); } });
+    b('build-save', async () => { const name = await promptRoutineName(currentRoutineName()); if (name !== null) saveCurrent(name); });
+    b('rename-routine-save', handleRenameSave);
+    b('rename-routine-cancel', handleRenameCancel);
+    b('rename-routine-close', handleRenameCancel);
     $('build-waypoints-table')?.querySelectorAll('input').forEach((inp) => {
       const idx = Number(inp.dataset.idx), field = inp.dataset.field;
       inp.onchange = (e) => {
@@ -2503,6 +2537,51 @@ function advance(realSeconds) {
   stepDebt += Math.min(realSeconds, 0.25);
   while (stepDebt >= SIM_STEP - 1e-9) { tick(SIM_STEP); stepDebt -= SIM_STEP; }
 }
+function getRunState() {
+  const toRoutineHeading = (heading) => wrapPi(heading - Math.PI) * 180 / Math.PI;
+  const toRoutinePosition = (x, y) => ({
+    x: FIELD.centre - x,
+    y: FIELD.centre - y,
+  });
+  const position = {
+    ...toRoutinePosition(pose.x, pose.y),
+    headingDeg: toRoutineHeading(pose.heading),
+  };
+  const step = auto.active && auto.i >= 0 ? route.steps[auto.i] : null;
+  const target = auto.st;
+  let targetPosition = null;
+  if (Number.isFinite(target?.tx) && Number.isFinite(target?.ty)) {
+    targetPosition = toRoutinePosition(target.tx, target.ty);
+  } else if (Number.isFinite(target?.h)) {
+    targetPosition = { x: position.x, y: position.y };
+  }
+  if (targetPosition && Number.isFinite(target?.h)) {
+    targetPosition.headingDeg = toRoutineHeading(target.h);
+  }
+  const error = targetPosition ? {
+    dx: targetPosition.x - position.x,
+    dy: targetPosition.y - position.y,
+    distance: Math.hypot(targetPosition.x - position.x, targetPosition.y - position.y),
+    headingDeg: Number.isFinite(targetPosition.headingDeg)
+      ? wrapPi((targetPosition.headingDeg - position.headingDeg) * Math.PI / 180) * 180 / Math.PI
+      : null,
+  } : null;
+
+  return {
+    status: auto.active ? 'running' : run.over ? auto.result ? 'completed' : 'stopped' : 'idle',
+    coordinateFrame: 'auton.txt-centered-field',
+    units: { position: 'in', heading: 'deg', elapsedTime: 's' },
+    elapsedSeconds: 60 - run.t,
+    stepNumber: step ? auto.i + 1 : null,
+    stepCount: route.steps.length,
+    step: step ? { line: step.line, command: step.command, args: step.args, text: step.text } : null,
+    position,
+    targetPosition,
+    error,
+    result: auto.result,
+    notes: auto.log.slice(),
+  };
+}
 // ---------- "Collision shapes" view: draws what the physics engine collides with, over the model ----------
 // Green: the robot's parts. Orange: Goals and walls. Blue: loose Pins and Cups. What the picture shows and what
 // the physics uses are built separately, so this is the way to see that they agree.
@@ -2566,6 +2645,6 @@ document.addEventListener('visibilitychange', () => {
 if (!document.hidden) frameRequest = requestAnimationFrame(frame);
 
 // handles for inspection from the console / automated checks
-window.sim = { scene, camera, controls, robot, field, objects, pose, setView, setMech, applyPose, studio, macros, preset, target, keys, run, tick, resetAll, driveMix, stickCurve, toggleInReach, flipperReach, flip, readDistance, wallFix, loaderInReach, loads, loadMode, pushToggle, stackTop, aim, held, route, routeToField, ROUTE_URL, routes: ROUTES, pickRoute, get routePick() { return routePick; }, auto, noise, odo, startRoute, stopRoute, readRoute, advance,
+window.sim = { scene, camera, controls, robot, field, objects, pose, setView, setMech, applyPose, studio, macros, preset, target, keys, run, tick, resetAll, driveMix, stickCurve, toggleInReach, flipperReach, flip, readDistance, wallFix, loaderInReach, loads, loadMode, pushToggle, stackTop, aim, held, route, routeToField, ROUTE_URL, routes: ROUTES, pickRoute, get routePick() { return routePick; }, auto, noise, odo, startRoute, stopRoute, readRoute, advance, getRunState,
   score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }), build, get physics() { return physics; }, THREE };
 attachTests(window.sim);

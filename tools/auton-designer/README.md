@@ -50,6 +50,24 @@ npm run desktop:dist
 The installer is written to `release/`. The desktop app, like the website,
 needs an internet connection to load Three.js and Rapier from jsDelivr.
 
+## MCP simulation tools
+
+The VS Code MCP server is configured in `.vscode/mcp.json`. From
+`tools/auton-designer/`, install dependencies with `npm install`, then start or
+reload the `batman-auton-planner` MCP server in VS Code. Its first
+`start_auton_run` call opens a separate desktop planner window and starts one
+of the robot-compatible routines:
+
+- `override-game`
+- `override-skills`
+
+Use the returned `runId` with `get_auton_run_status` to receive JSON snapshots
+while the route runs, or `stop_auton_run` to stop it. Each snapshot reports the
+robot's position and active route target in the centered `.auton.txt`
+coordinates (inches, heading in degrees), their signed x/y and distance error,
+the current route step, elapsed time, and final score/notes when complete. The
+simulation is local and does not connect to or control a physical robot.
+
 ## Drive with a controller
 
 Connect the VEX controller to the computer and keep the simulator tab focused.

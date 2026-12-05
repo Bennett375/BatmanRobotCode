@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "batman-auton-planner": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}\\tools\\auton-designer\\desktop\\mcp-server.mjs"
+      ],
+      "cwd": "${workspaceFolder}\\tools\\auton-designer"
+    }
+  }
+}
