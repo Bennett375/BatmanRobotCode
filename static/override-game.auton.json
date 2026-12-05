@@ -1,0 +1,46 @@
+{
+  "format": "batman.auton",
+  "version": 2,
+  "name": "Override Game",
+  "mode": "GAME",
+  "settings": {
+    "route": "BOOMERANG",
+    "backwards": false,
+    "speed": 60
+  },
+  "steps": [
+    {
+      "type": "pose",
+      "x": 24,
+      "y": 24,
+      "headingDeg": 90,
+      "speed": 100
+    },
+    {
+      "type": "action",
+      "point": 1,
+      "name": "intake_in",
+      "values": []
+    },
+    {
+      "type": "pose",
+      "x": 48,
+      "y": 36,
+      "headingDeg": 30,
+      "speed": 100
+    },
+    {
+      "type": "action",
+      "point": 2,
+      "name": "roller_up",
+      "values": []
+    },
+    {
+      "type": "pose",
+      "x": 72,
+      "y": 48,
+      "headingDeg": 0,
+      "speed": 100
+    }
+  ]
+}

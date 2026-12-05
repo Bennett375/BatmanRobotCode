@@ -1,6 +1,5 @@
-// The Skills route. It is written down once, in robot-copy/static/skills_route.txt, and read twice: by the robot
-// program (robot-copy/src/autonomous/skills_route.cpp) and by this file. The grammar is described at the top of
-// the route file; keep this reader and the C++ one in step when a command is added.
+// The bundled Skills routes are legacy command text, read here for compatibility.
+// Routes created by this editor are saved as versioned JSON command steps.
 import { FIELD } from './field-data.js';
 
 export const ROUTE_URL = '../robot-copy/static/skills_route.txt';
@@ -76,14 +75,14 @@ const CHECK = {
 };
 
 // The same check for one step, for the route editor: '' when the step is fine, otherwise what is wrong with it.
-export const checkStep = (command, args) => { const check = CHECK[command]; return check ? check(args) : 'is not a route command'; };
+const hasCommand = (command) => Object.prototype.hasOwnProperty.call(CHECK, command);
+export const checkStep = (command, args) => hasCommand(command) ? CHECK[command](args) : 'is not a route command';
 
 // ---------- routes built in the route editor ----------
-// They are saved by the simulator's own server (serve.ps1) as model-3d/routes/mine/SLUG.txt and join ROUTES when
-// the page opens. They are for the simulator: the robot program is built from robot-copy/static/skills_route.txt.
+// They are saved by the simulator's own server (serve.ps1) as versioned JSON in model-3d/routes/mine/.
 const API = '/api/routes';
 export const slugOf = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-export const userRoute = (slug, name) => ({ id: 'mine:' + slug, slug, user: true, label: name, file: `model-3d/routes/mine/${slug}.txt`, url: `routes/mine/${slug}.txt`, about: 'Built in the route editor. Simulator only: the robot code is not changed.' });
+export const userRoute = (slug, name) => ({ id: 'mine:' + slug, slug, user: true, label: name, file: `model-3d/routes/mine/${slug}.auton.json`, url: `routes/mine/${slug}.auton.json`, about: 'Built in the route editor. Simulator only: the robot code is not changed.' });
 // Adds the saved routes to ROUTES. Returns false when the server cannot save routes (an older serve.ps1 still
 // running, or the page served by something else), so the editor can say so.
 export async function loadUserRoutes() {
@@ -102,7 +101,25 @@ async function post(path, slug, body) {
 }
 export async function saveUserRoute(name, text) {
   const slug = slugOf(name); if (!slug) throw new Error('give the route a name with letters or digits in it');
-  await post('save', slug, text);
+  const draft = parseDraft(text);
+  if (!draft.length) throw new Error('the route file has no steps');
+  const invalid = draft.find((step) => !hasCommand(step.command) || CHECK[step.command](step.args));
+  if (invalid) throw new Error(`cannot save invalid step: ${stepText(invalid)}`);
+  const canonical = {
+    format: 'batman.auton',
+    version: 2,
+    name: String(name).trim() || slug,
+    mode: 'SKILLS',
+    settings: { route: 'BOOMERANG', backwards: false, speed: 60 },
+    steps: draft.map((step) => ({
+      type: 'command',
+      name: step.command,
+      args: step.args,
+      ...(step.comment ? { comment: step.comment } : {}),
+    })),
+    notes: draft.flatMap((step) => step.lead || []).map((line) => line.replace(/^\s*#\s?/, '')).filter(Boolean),
+  };
+  await post('save', slug, JSON.stringify(canonical, null, 2) + '\n');
   let r = ROUTES.find((x) => x.id === 'mine:' + slug);
   if (r) r.label = name; else { r = userRoute(slug, name); ROUTES.push(r); }
   return r;
@@ -116,8 +133,30 @@ export async function deleteUserRoute(r) {
 // comment and blank lines above it, so that a saved copy still carries the notes. The block of comments at the
 // top of the file (above the first step) is not kept; the editor writes its own.
 export function parseDraft(text) {
+  const source = String(text).replace(/^\uFEFF/, '');
+  if (source.trimStart().startsWith('{')) {
+    let routine;
+    try { routine = JSON.parse(source); } catch (error) { throw new Error(`invalid autonomous JSON: ${error.message}`); }
+    if (!routine || routine.format !== 'batman.auton' || routine.version !== 2 ||
+        !Array.isArray(routine.steps)) {
+      throw new Error('expected batman.auton version 2 with a steps array');
+    }
+    return routine.steps.map((step, index) => {
+      if (!step || step.type !== 'command' || typeof step.name !== 'string' ||
+          !Array.isArray(step.args) ||
+          !step.args.every((arg) => typeof arg === 'string' || typeof arg === 'number' || typeof arg === 'boolean')) {
+        throw new Error(`Main Skills editor requires command steps (invalid step ${index + 1})`);
+      }
+      return {
+        command: step.name.toLowerCase(),
+        args: step.args.map(String),
+        comment: typeof step.comment === 'string' ? step.comment : '',
+        lead: [],
+      };
+    });
+  }
   const steps = []; let lead = [];
-  for (const raw of text.split(/\r?\n/)) {
+  for (const raw of source.split(/\r?\n/)) {
     const hash = raw.indexOf('#'), body = (hash >= 0 ? raw.slice(0, hash) : raw).trim(), comment = hash >= 0 ? raw.slice(hash + 1).trim() : '';
     if (!body) { lead.push(raw.trimEnd()); continue; }
     const [command, ...args] = body.split(/\s+/).map((w) => w.toLowerCase());
@@ -135,12 +174,39 @@ export function draftText(steps, header = []) {
 }
 
 export function parseRoute(text) {
+  const source = String(text).replace(/^\uFEFF/, '');
+  if (source.trimStart().startsWith('{')) {
+    const steps = [], errors = [];
+    let routine;
+    try { routine = JSON.parse(source); } catch (error) {
+      return { steps, errors: [{ line: 0, message: `invalid autonomous JSON: ${error.message}` }] };
+    }
+    if (!routine || routine.format !== 'batman.auton' || routine.version !== 2 ||
+        !Array.isArray(routine.steps)) {
+      return { steps, errors: [{ line: 0, message: 'expected batman.auton version 2 with a steps array' }] };
+    }
+    routine.steps.forEach((step, index) => {
+      const line = index + 1;
+      if (!step || step.type !== 'command' || typeof step.name !== 'string' ||
+          !Array.isArray(step.args) ||
+          !step.args.every((arg) => typeof arg === 'string' || typeof arg === 'number' || typeof arg === 'boolean')) {
+        errors.push({ line, message: `line ${line}: Main Skills routes require command steps` });
+        return;
+      }
+      const command = step.name.toLowerCase(), args = step.args.map(String);
+      const problem = hasCommand(command) ? CHECK[command](args) : 'is not a route command';
+      if (problem) errors.push({ line, message: `line ${line} (${command}): ${problem}` });
+      steps.push({ line, command, args, text: [command, ...args].join(' ') });
+    });
+    if (!steps.length && !errors.length) errors.push({ line: 0, message: 'the route file has no steps' });
+    return { steps, errors };
+  }
   const steps = [], errors = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const words = raw.replace(/#.*/, '').trim().split(/\s+/).filter(Boolean).map((w) => w.toLowerCase());
     if (!words.length) return;
-    const [command, ...args] = words, check = CHECK[command];
-    const problem = check ? check(args) : 'is not a route command';
+    const [command, ...args] = words;
+    const problem = hasCommand(command) ? CHECK[command](args) : 'is not a route command';
     if (problem) errors.push({ line: i + 1, message: `line ${i + 1} (${command}): ${problem}` });
     steps.push({ line: i + 1, command, args, text: words.join(' ') });
   });

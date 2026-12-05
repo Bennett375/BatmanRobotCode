@@ -2,21 +2,21 @@ import { FIELD } from './field-data.js';
 import { ROBOT } from './robot-config.js';
 import { parseRobotRoutine } from './routine-format.js';
 
-export const ROUTE_URL = '../../static/override-game.auton.txt';
+export const ROUTE_URL = '../../static/override-game.auton.json';
 export const ROUTES = [
   {
     id: 'override-game',
     label: 'Override game',
-    file: 'static/override-game.auton.txt',
+    file: 'static/override-game.auton.json',
     url: ROUTE_URL,
-    about: 'The robot-compatible autonomous file used by routine 5 in src/main.cpp.',
+    about: 'The canonical robot-compatible JSON routine used by routine 5 in src/main.cpp.',
   },
   {
     id: 'override-skills',
     label: 'Override skills',
-    file: 'static/override-skills.auton.txt',
-    url: '../../static/override-skills.auton.txt',
-    about: 'The robot-compatible autonomous file used by routine 6 in src/main.cpp.',
+    file: 'static/override-skills.auton.json',
+    url: '../../static/override-skills.auton.json',
+    about: 'The canonical robot-compatible JSON routine used by routine 6 in src/main.cpp.',
   },
 ];
 
@@ -107,6 +107,34 @@ export function parseRoute(text) {
     }
     append(converted[0], converted.slice(1), action.line);
   };
+
+  if (parsed.steps) {
+    const firstPoseIndex = parsed.steps.findIndex((step) => step.type === 'pose');
+    let poseIndex = 0;
+    if (firstPoseIndex >= 0) {
+      const first = parsed.points[0];
+      append('start', [String(first.x), String(first.y), String(90 - first.heading)], first.line);
+    }
+
+    for (const step of parsed.steps) {
+      if (step.type === 'command') {
+        append(step.name, step.args, step.line);
+        continue;
+      }
+      if (step.type === 'action') {
+        appendAction(step);
+        continue;
+      }
+      if (poseIndex++ === 0) continue;
+
+      const point = parsed.points[poseIndex - 1];
+      const args = [String(point.x), String(point.y), ...backwards];
+      if (point.speed > 0) args.push(String(point.speed));
+      append('goto', args, point.line);
+      append('turn', [String(90 - point.heading)], point.line);
+    }
+    return { steps, errors };
+  }
 
   const first = parsed.points[0];
   append('start', [String(first.x), String(first.y), String(90 - first.heading)], first.line);

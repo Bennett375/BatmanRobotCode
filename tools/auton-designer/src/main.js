@@ -1944,15 +1944,15 @@ const build = (() => {
     try {
       const text = exportRouteText();
       const name = currentRoutineName().replace(/[^a-z0-9_-]/gi, '-') || 'robot-routine';
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${name}.auton.txt`;
+      link.download = `${name}.auton.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      say('Robot-compatible .auton.txt downloaded.', 5);
+      say('Robot-compatible .auton.json downloaded.', 5);
     } catch (error) {
       say(`Export failed: ${error.message}`, 6);
     }
@@ -1963,7 +1963,7 @@ const build = (() => {
       routePick = {
         id: 'build-preview',
         label: 'Built routine',
-        file: `${currentRoutineName()}.auton.txt`,
+        file: `${currentRoutineName()}.auton.json`,
         about: 'Generated from the current 3D editor draft.',
       };
       showRoutePicks();
@@ -2346,6 +2346,146 @@ const build = (() => {
     state.onLockChange?.();
     renderBuild();
   }
+  function assertRoutineEditable() {
+    if (auto.active) throw new Error('Stop the autonomous route before editing routines.');
+    if (state.recording || state.follow.active) throw new Error('Stop recording or spline playback before editing routines.');
+  }
+  function normalizeAutonWaypoints(points) {
+    if (!Array.isArray(points) || points.length > 500) {
+      throw new Error('Waypoints must be an array with no more than 500 entries.');
+    }
+    return points.map((point, index) => {
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y) ||
+          (point.headingDeg !== undefined && !Number.isFinite(point.headingDeg))) {
+        throw new Error(`Waypoint ${index} must have finite x, y, and optional headingDeg values.`);
+      }
+      const converted = routeToField(point.x, point.y, point.headingDeg ?? 0);
+      if (converted.x < MARGIN || converted.x > S - MARGIN ||
+          converted.y < MARGIN || converted.y > S - MARGIN) {
+        throw new Error(`Waypoint ${index} is outside the playable field.`);
+      }
+      return { x: converted.x, y: converted.y, heading: converted.heading };
+    });
+  }
+  function normalizeAutonActions(actions, waypointCount) {
+    if (!Array.isArray(actions)) throw new Error('Actions must be an array.');
+    return actions.map((action, index) => {
+      if (!Number.isInteger(action.point) || action.point < 0 || action.point > waypointCount ||
+          typeof action.name !== 'string' || !/^[a-z][a-z0-9_]*$/i.test(action.name) ||
+          !Array.isArray(action.values) || !action.values.every(Number.isFinite)) {
+        throw new Error(`Action ${index} is invalid or refers to a waypoint outside the routine.`);
+      }
+      return { point: action.point, name: action.name, values: [...action.values] };
+    });
+  }
+  function describeAutonRoutine(routine) {
+    return {
+      routineId: routine.id,
+      name: routine.name,
+      mode: routine.robotMode,
+      route: routine.robotRoute,
+      backwards: routine.robotBackwards,
+      speed: routine.robotSpeed,
+      headingMode: routine.robotHeadingsExplicit ? 'explicit' : 'automatic',
+      waypoints: routine.waypoints.map((waypoint) => ({
+        x: FIELD.centre - waypoint.x,
+        y: FIELD.centre - waypoint.y,
+        headingDeg: ((wrapPi(waypoint.heading - Math.PI) * deg) % 360 + 360) % 360,
+      })),
+      actions: (routine.robotActions || []).map((action) => ({
+        point: action.point,
+        name: action.name,
+        values: [...action.values],
+      })),
+      created: routine.created,
+      modified: routine.modified,
+    };
+  }
+  function getAutonRoutine(id) {
+    const routine = state.routines.find((item) => item.id === id);
+    if (!routine) throw new Error(`Routine not found: ${id}`);
+    return describeAutonRoutine(routine);
+  }
+  function listAutonRoutines() {
+    return state.routines.map((routine) => describeAutonRoutine(routine));
+  }
+  function createAutonRoutine(input) {
+    assertRoutineEditable();
+    const name = input.name.trim();
+    if (!name) throw new Error('Routine name must not be empty.');
+    const mode = input.mode ?? 'GAME';
+    const route = input.route ?? 'BOOMERANG';
+    const speed = input.speed ?? 60;
+    const backwards = input.backwards ?? false;
+    if (!['GAME', 'SKILLS'].includes(mode)) throw new Error(`Unknown autonomous mode "${mode}".`);
+    if (!['BOOMERANG', 'TURN_DRIVE_TURN'].includes(route)) throw new Error(`Unknown autonomous route "${route}".`);
+    if (!Number.isInteger(speed) || speed < 1 || speed > 127) throw new Error('Robot speed must be from 1 to 127.');
+    const sourceWaypoints = input.waypoints ?? [];
+    const waypoints = normalizeAutonWaypoints(sourceWaypoints);
+    const actions = normalizeAutonActions(input.actions ?? [], waypoints.length);
+
+    newRoutine();
+    state.draftName = name;
+    state.robotMode = mode;
+    state.robotRoute = route;
+    state.robotBackwards = backwards;
+    state.robotSpeed = speed;
+    state.robotHeadingsExplicit = sourceWaypoints.length > 0 &&
+      sourceWaypoints.every((waypoint) => waypoint.headingDeg !== undefined);
+    state.waypoints = waypoints;
+    state.robotActions = actions;
+    state.samples = [];
+    rebuildSpline();
+    drawMarkers();
+    saveCurrent(name);
+    return getAutonRoutine(state.currentId);
+  }
+  function editAutonRoutine(id, patch) {
+    assertRoutineEditable();
+    const existing = state.routines.find((item) => item.id === id);
+    if (!existing) throw new Error(`Routine not found: ${id}`);
+    const name = patch.name === undefined ? existing.name : patch.name.trim();
+    const mode = patch.mode ?? existing.robotMode;
+    const route = patch.route ?? existing.robotRoute;
+    const speed = patch.speed ?? existing.robotSpeed;
+    const backwards = patch.backwards ?? existing.robotBackwards;
+    const waypoints = patch.waypoints === undefined
+      ? null : normalizeAutonWaypoints(patch.waypoints);
+    const nextWaypointCount = waypoints?.length ?? existing.waypoints.length;
+    const actions = patch.actions === undefined
+      ? null : normalizeAutonActions(patch.actions, nextWaypointCount);
+    if (!name) throw new Error('Routine name must not be empty.');
+    if (!['GAME', 'SKILLS'].includes(mode)) throw new Error(`Unknown autonomous mode "${mode}".`);
+    if (!['BOOMERANG', 'TURN_DRIVE_TURN'].includes(route)) throw new Error(`Unknown autonomous route "${route}".`);
+    if (!Number.isInteger(speed) || speed < 1 || speed > 127) throw new Error('Robot speed must be from 1 to 127.');
+    if (actions === null && (existing.robotActions || []).some((action) => action.point > nextWaypointCount)) {
+      throw new Error('The waypoint edit would leave an existing action outside the routine; supply an updated actions array.');
+    }
+
+    selectRoutine(id);
+    state.draftName = name;
+    state.robotMode = mode;
+    state.robotRoute = route;
+    state.robotSpeed = speed;
+    state.robotBackwards = backwards;
+    if (waypoints !== null) {
+      state.waypoints = waypoints;
+      state.samples = [];
+      state.robotHeadingsExplicit = patch.waypoints.length > 0 &&
+        patch.waypoints.every((waypoint) => waypoint.headingDeg !== undefined);
+    }
+    if (actions !== null) state.robotActions = actions;
+    state.selected = null;
+    rebuildSpline();
+    drawMarkers();
+    saveCurrent(name);
+    return getAutonRoutine(id);
+  }
+  function exportAutonRoutine(id) {
+    assertRoutineEditable();
+    selectRoutine(id);
+    return { routine: getAutonRoutine(id), text: exportRouteText() };
+  }
 
   const view = $('view');
   view.addEventListener('pointerdown', onBuildPointerDown);
@@ -2364,6 +2504,11 @@ const build = (() => {
     get recording() { return state.recording; },
     get routines() { return state.routines.map((r) => ({ ...r })); },
     get currentId() { return state.currentId; },
+    listAutonRoutines,
+    getAutonRoutine,
+    createAutonRoutine,
+    editAutonRoutine,
+    exportAutonRoutine,
     onLockChange(fn) { state.onLockChange = fn; },
     setAppMode(mode) { state.appMode = mode; controls.enableRotate = mode !== 'build'; },
     resetActivity,

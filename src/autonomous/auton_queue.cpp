@@ -19,6 +19,11 @@ std::map<std::string, ParameterizedAutonAction>& named_actions() {
     return actions;
 }
 
+std::map<std::string, StringAutonAction>& named_command_actions() {
+    static std::map<std::string, StringAutonAction> actions;
+    return actions;
+}
+
 struct DesignerDirectives {
     bool present = false;
     bool script_only = false;
@@ -149,6 +154,12 @@ void AutonRoutine::register_parameterized_action(
     named_actions()[name] = std::move(action);
 }
 
+void AutonRoutine::register_command_action(const std::string& name,
+                                           StringAutonAction action) {
+    if (name.empty() || !action) return;
+    named_command_actions()[name] = std::move(action);
+}
+
 AutonRoutine& AutonRoutine::set_backwards(bool backwards) {
     options.backwards = backwards;
     for (std::vector<std::shared_ptr<const AutonRoutine>>::iterator it =
@@ -240,9 +251,27 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                 return false;
             }
 
-            // Rotate the parsed path according to the configured quadrant so the
-            // routine keeps the same shape relative to the robot's start pose.
-            {
+            // Rotate parsed motion steps according to the configured quadrant.
+            if (parsed.is_versioned_json) {
+                int rotations = (quadrant - 1) % 4;
+                if (rotations < 0) rotations += 4;
+                for (path::ParsedRoutineStep& step : parsed.steps) {
+                    if (step.type != path::ParsedRoutineStep::Type::Pose) continue;
+                    double x = step.point.x.get_value();
+                    double y = step.point.y.get_value();
+                    double heading = step.point.heading.get_value();
+                    for (int i = 0; i < rotations; ++i) {
+                        const double next_x = -y;
+                        const double next_y = x;
+                        x = next_x;
+                        y = next_y;
+                        heading += 90.0;
+                    }
+                    step.point.x = x;
+                    step.point.y = y;
+                    step.point.heading = heading;
+                }
+            } else {
                 int rotations = (quadrant - 1) % 4;
                 if (rotations < 0) rotations += 4;
                 for (path::PathPoint& point : parsed.points) {
@@ -275,6 +304,82 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
             }
         }
 
+        if (parsed.is_versioned_json) {
+            AutonQueueOptions json_options = part.options;
+            json_options.default_max_speed = parsed.default_speed;
+            json_options.backwards = parsed.backwards;
+            json_options.motion_backend = MotionBackend::LEMLIB;
+            json_options.route_style = parsed.route == "TURN_DRIVE_TURN"
+                ? RouteStyle::TURN_DRIVE_TURN : RouteStyle::BOOMERANG;
+
+            const auto append_position_actions =
+                [&](std::size_t point_index) {
+                    for (std::vector<AutonActionAtPathPosition>::const_iterator
+                             it = part.actions_at_path_positions.begin();
+                         it != part.actions_at_path_positions.end(); ++it) {
+                        if (!it->action || it->point_index != point_index) continue;
+                        queue_.push_back(AutonStep(it->action));
+                        loaded = true;
+                    }
+                };
+            for (const path::ParsedRoutineStep& step : parsed.steps) {
+                if (step.type == path::ParsedRoutineStep::Type::Pose) {
+                    append_position_actions(step.point_index);
+                }
+                if (step.type == path::ParsedRoutineStep::Type::Action) {
+                    const std::map<std::string, ParameterizedAutonAction>::const_iterator
+                        registered = named_actions().find(step.name);
+                    if (registered == named_actions().end()) {
+                        configuration_error_ =
+                            "Unknown autonomous action: " + step.name;
+                        return false;
+                    }
+                    const ParameterizedAutonAction function = registered->second;
+                    const std::vector<double> values = step.values;
+                    queue_.push_back(
+                        AutonStep([function, values] { function(values); }));
+                    loaded = true;
+                    continue;
+                }
+                if (step.type == path::ParsedRoutineStep::Type::Command) {
+                    const std::map<std::string, StringAutonAction>::const_iterator
+                        registered = named_command_actions().find(step.name);
+                    if (registered == named_command_actions().end()) {
+                        configuration_error_ =
+                            "Unsupported autonomous command: " + step.name;
+                        return false;
+                    }
+                    const StringAutonAction function = registered->second;
+                    const std::vector<std::string> args = step.args;
+                    queue_.push_back(
+                        AutonStep([function, args] { function(args); }));
+                    loaded = true;
+                    continue;
+                }
+
+                DriveToPoseCall call;
+                call.pose.position =
+                    math::Point(step.point.x, step.point.y);
+                call.pose.heading = pose_heading_from_path(step.point.heading);
+                call.max_speed = command_speed_for(step.point, json_options);
+                call.dlead = json_options.dlead;
+                call.position_tolerance = json_options.position_tolerance;
+                call.heading_tolerance = json_options.heading_tolerance;
+                call.close_distance = json_options.close_distance;
+                call.timeout = json_options.timeout;
+                call.stall_timeout = json_options.stall_timeout;
+                call.backwards = parsed.backwards;
+                call.speed_override = -1.0;
+                call.motion_backend = MotionBackend::LEMLIB;
+                call.route_style = json_options.route_style;
+                call.point_index = step.point_index;
+                call.path_speed = step.point.speed;
+                queue_.push_back(AutonStep(call));
+                loaded = true;
+            }
+            append_position_actions(parsed.points.size());
+        }
+
         if (directives.script_only) {
             for (std::vector<DesignerDirectives::Action>::const_iterator it =
                      directives.script_actions.begin();
@@ -292,7 +397,8 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
             }
         }
 
-        for (std::size_t i = 0; !directives.script_only &&
+        for (std::size_t i = 0; !parsed.is_versioned_json &&
+                                !directives.script_only &&
                                 i <= parsed.points.size(); ++i) {
             const std::pair<std::multimap<std::size_t, DesignerDirectives::Action>::const_iterator,
                             std::multimap<std::size_t, DesignerDirectives::Action>::const_iterator> named =

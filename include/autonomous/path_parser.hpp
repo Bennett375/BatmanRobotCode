@@ -41,7 +41,9 @@ enum class ParseErrorCode {
     InvalidNumber,
     NonFiniteNumber,
     InvalidFieldCount,
-    InvalidOption
+    InvalidOption,
+    InvalidRoutine,
+    UnsupportedVersion
 };
 
 struct ParseError {
@@ -50,6 +52,21 @@ struct ParseError {
     std::string message;
 
     ParseError() : code(ParseErrorCode::None), line(0), message() {}
+};
+
+struct ParsedRoutineStep {
+    enum class Type {
+        Pose,
+        Action,
+        Command
+    };
+
+    Type type = Type::Pose;
+    PathPoint point;
+    std::size_t point_index = 0;
+    std::string name;
+    std::vector<double> values;
+    std::vector<std::string> args;
 };
 
 struct ParseOptions {
@@ -71,18 +88,25 @@ struct ParsedPath {
     std::string name;
     std::vector<PathPoint> points;
     std::map<PathPoint, std::function<void()>> actions;
+    bool is_versioned_json = false;
+    std::string mode = "GAME";
+    std::string route = "BOOMERANG";
+    bool backwards = false;
+    double default_speed = 60.0;
+    std::vector<ParsedRoutineStep> steps;
 };
 
 class JerryIOPathParser {
 public:
-    // Parses the sampled point section of a PATH.JERRYIO export.
+    // Parses either a PATH.JERRYIO point section or batman.auton JSON v2.
+    // JSON poses use centered field inches and headingDeg counter-clockwise
+    // from +X; action and command steps retain their order in ParsedPath::steps.
+    // A PATH.JERRYIO export uses the legacy text format:
     // Input format:
     //   #PATH-POINTS-START Path
     //   x,y,speed[,heading]
     //   ...
     //   #PATH.JERRYIO-DATA {...}
-    //
-    // The metadata JSON section is intentionally ignored.
     static bool parse_text(const std::string& text,
                            ParsedPath& output,
                            ParseError* error = 0,

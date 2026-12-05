@@ -14,7 +14,7 @@ $mime = @{
   '.jpeg' = 'image/jpeg'; '.svg' = 'image/svg+xml'; '.wasm' = 'application/wasm'; '.txt' = 'text/plain; charset=utf-8'
   '.md' = 'text/plain; charset=utf-8'; '.ico' = 'image/x-icon'
 }
-# Routes built in the simulator's route editor are saved here, one text file each. This is the only folder the
+# Routes built in the simulator's route editor are saved here, one JSON file each. This is the only folder the
 # server ever writes to, and only through the three /api/routes addresses below.
 $routesDir = Join-Path $root 'model-3d\routes\mine'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -27,8 +27,8 @@ function Send-Json($res, $obj, [int]$code = 200) {
   $res.OutputStream.Write($bytes, 0, $bytes.Length)
 }
 # GET  /api/routes                    the saved routes: { ok, routes: [{ slug, name }] }
-# POST /api/routes/save?name=SLUG     body = the route text; writes model-3d\routes\mine\SLUG.txt
-# POST /api/routes/delete?name=SLUG   removes that one file
+# POST /api/routes/save?name=SLUG     body = canonical JSON; writes model-3d\routes\mine\SLUG.auton.json
+# POST /api/routes/delete?name=SLUG   removes that route (including any legacy .txt file)
 # A SLUG is 1 to 40 of a-z, 0-9 and "-", so it can never name a file outside that folder. Changes are only
 # taken from this simulator's own page (the Origin header), not from another web site open in the browser.
 function Invoke-RouteApi($ctx, [string]$rel) {
@@ -36,10 +36,24 @@ function Invoke-RouteApi($ctx, [string]$rel) {
   if ($rel -eq 'api/routes' -and $req.HttpMethod -eq 'GET') {
     $list = @()
     if (Test-Path $routesDir) {
-      foreach ($f in (Get-ChildItem $routesDir -Filter *.txt | Sort-Object Name)) {
-        $first = [string](Get-Content -LiteralPath $f.FullName -TotalCount 1 -Encoding UTF8)
-        $name = if ($first -match '^# ROUTE "(.+)"') { $Matches[1] } else { $f.BaseName }
-        $list += @{ slug = $f.BaseName; name = $name }
+      $seen = @{}
+      foreach ($f in (Get-ChildItem $routesDir -File | Where-Object { $_.Name -match '\.auton\.json$' -or $_.Extension -eq '.txt' } | Sort-Object Name)) {
+        $slug = $f.BaseName -replace '\.auton$', ''
+        if ($seen.ContainsKey($slug)) { continue }
+        $seen[$slug] = $true
+        $name = $slug
+        if ($f.Name -match '\.auton\.json$') {
+          try {
+            $routine = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($routine.name -is [string] -and $routine.name.Trim()) { $name = $routine.name.Trim() }
+          } catch {
+            $name = "$slug (invalid JSON)"
+          }
+        } else {
+          $first = [string](Get-Content -LiteralPath $f.FullName -TotalCount 1 -Encoding UTF8)
+          if ($first -match '^# ROUTE "(.+)"') { $name = $Matches[1] }
+        }
+        $list += @{ slug = $slug; name = $name }
       }
     }
     Send-Json $res @{ ok = $true; routes = $list }
@@ -49,9 +63,11 @@ function Invoke-RouteApi($ctx, [string]$rel) {
   if ($req.Headers['Origin'] -ne "http://localhost:$Port") { Send-Json $res @{ ok = $false; error = 'not from the simulator page' } 403; return }
   $slug = [string]$req.QueryString['name']
   if ($slug -notmatch '^[a-z0-9][a-z0-9-]{0,39}$') { Send-Json $res @{ ok = $false; error = 'the name must be 1 to 40 letters, digits or dashes' } 400; return }
-  $file = Join-Path $routesDir "$slug.txt"
+  $file = Join-Path $routesDir "$slug.auton.json"
   if ($rel -eq 'api/routes/delete') {
     if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
+    $legacyFile = Join-Path $routesDir "$slug.txt"
+    if (Test-Path -LiteralPath $legacyFile -PathType Leaf) { Remove-Item -LiteralPath $legacyFile }
     Send-Json $res @{ ok = $true }
     return
   }
@@ -61,7 +77,7 @@ function Invoke-RouteApi($ctx, [string]$rel) {
   if ($text.Length -lt 1 -or $text.Length -gt 400000) { Send-Json $res @{ ok = $false; error = 'the route is empty or too long' } 400; return }
   if (-not (Test-Path $routesDir)) { New-Item -ItemType Directory -Path $routesDir | Out-Null }
   [System.IO.File]::WriteAllText($file, $text, $utf8)
-  Send-Json $res @{ ok = $true; file = "model-3d/routes/mine/$slug.txt" }
+  Send-Json $res @{ ok = $true; file = "model-3d/routes/mine/$slug.auton.json" }
 }
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")

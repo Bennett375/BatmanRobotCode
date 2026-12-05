@@ -77,6 +77,9 @@ struct AutonQueueOptions {
 using AutonAction = std::function<void()>;
 /** A designer action whose numeric arguments come from the routine file. */
 using ParameterizedAutonAction = std::function<void(const std::vector<double>&)>;
+/** A named command whose string arguments come from a versioned routine file. */
+using StringAutonAction =
+    std::function<void(const std::vector<std::string>&)>;
 
 /**
  * @brief An action inserted at a position in a parsed path.
@@ -92,7 +95,8 @@ struct AutonActionAtPathPosition {
 /**
  * @brief A path file, a list of callables, or both.
  *
- * Construct from a path to parse a PATH.JERRYIO export:
+ * Construct from a path to parse a versioned batman.auton JSON routine or a
+ * legacy PATH.JERRYIO text export:
  * @code
  * auton::AutonRoutine routine("static/routine.jerry.io.txt");
  * @endcode
@@ -135,7 +139,7 @@ struct AutonRoutine {
     explicit AutonRoutine(std::string routine_path);
     explicit AutonRoutine(std::vector<Action> routine_actions);
     AutonRoutine(std::initializer_list<Action> routine_actions);
-    /** Build a routine from an in-memory PATH.JERRYIO export. */
+    /** Build a routine from an in-memory canonical JSON or legacy text export. */
     static AutonRoutine from_path_text(std::string routine_text);
 
     /**
@@ -148,6 +152,9 @@ struct AutonRoutine {
     /** Register a designer action that accepts zero or more numeric values. */
     static void register_parameterized_action(
         const std::string& name, ParameterizedAutonAction action);
+    /** Register a named command used by versioned autonomous routines. */
+    static void register_command_action(const std::string& name,
+                                        StringAutonAction action);
 
     /**
      * Configure this routine and its concatenated parts to drive generated
@@ -155,9 +162,9 @@ struct AutonRoutine {
      */
     AutonRoutine& set_backwards(bool backwards = true);
 
-    /** Path to a PATH.JERRYIO export, relative to the PROS project root. */
+    /** Path to a canonical JSON or legacy text export, relative to the PROS root. */
     std::string path;
-    /** In-memory PATH.JERRYIO export, when created with from_path_text(). */
+    /** In-memory canonical JSON or legacy text, from from_path_text(). */
     std::string path_contents;
     bool path_is_text = false;
     /** Optional display name. Defaults to the name parsed from the file. */
@@ -243,11 +250,11 @@ struct AutonStep {
  * @brief Exposes an autonomous routine as a thread-safe queue of drive-to-pose
  * calls and/or callable steps.
  *
- * Construction parses the routine's path file, when one is supplied. Each
- * parsed point becomes a DriveToPoseCall whose heading is converted from
- * PATH.JERRYIO's clockwise-from-+Y convention to the counterclockwise-from-+X
- * convention used by localization::Pose. Callables can be inserted at path
- * positions or appended after the path.
+ * Construction parses the routine's path file, when one is supplied. JSON v2
+ * steps preserve pose/action/command order. Each supported pose becomes a
+ * DriveToPoseCall using localization::Pose's counterclockwise-from-+X heading
+ * convention; legacy PATH.JERRYIO headings are converted during parsing.
+ * Callables can be inserted at path positions or appended after the path.
  *
  * All queue operations are serialized by an internal pros::Mutex, so a producer
  * task may push while the autonomous task pops and executes. The owning object

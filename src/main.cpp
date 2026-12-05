@@ -34,8 +34,8 @@
 
 ASSET(routine_jerry_io_txt);
 ASSET(test_path_txt);
-ASSET(override_game_auton_txt);
-ASSET(override_skills_auton_txt);
+ASSET(override_game_auton_json);
+ASSET(override_skills_auton_json);
 ASSET(current_full_points_auton_txt);
 ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
@@ -591,15 +591,15 @@ void initialize() {
             routine = auton::AutonRoutine::from_path_text(
                 std::string(
                     reinterpret_cast<const char*>(
-                        override_game_auton_txt.buf),
-                    override_game_auton_txt.size));
+                        override_game_auton_json.buf),
+                    override_game_auton_json.size));
             break;
         case 6:
             routine = auton::AutonRoutine::from_path_text(
                 std::string(
                     reinterpret_cast<const char*>(
-                        override_skills_auton_txt.buf),
-                    override_skills_auton_txt.size));
+                        override_skills_auton_json.buf),
+                    override_skills_auton_json.size));
             break;
         default:
             routine = blank_routine;

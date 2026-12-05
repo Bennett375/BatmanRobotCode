@@ -1,0 +1,59 @@
+{
+  "format": "batman.auton",
+  "version": 2,
+  "name": "Override Skills",
+  "mode": "SKILLS",
+  "settings": {
+    "route": "TURN_DRIVE_TURN",
+    "backwards": false,
+    "speed": 60
+  },
+  "steps": [
+    {
+      "type": "pose",
+      "x": 24,
+      "y": 24,
+      "headingDeg": 90,
+      "speed": 90
+    },
+    {
+      "type": "action",
+      "point": 1,
+      "name": "intake_in",
+      "values": []
+    },
+    {
+      "type": "pose",
+      "x": 36,
+      "y": 48,
+      "headingDeg": 60,
+      "speed": 90
+    },
+    {
+      "type": "action",
+      "point": 2,
+      "name": "roller_down",
+      "values": []
+    },
+    {
+      "type": "pose",
+      "x": 60,
+      "y": 72,
+      "headingDeg": 30,
+      "speed": 90
+    },
+    {
+      "type": "action",
+      "point": 3,
+      "name": "lift_up",
+      "values": []
+    },
+    {
+      "type": "pose",
+      "x": 84,
+      "y": 96,
+      "headingDeg": 0,
+      "speed": 90
+    }
+  ]
+}

@@ -1,11 +1,15 @@
 #include "path_parser.hpp"
 #include "mathlib/mathlib.hpp"
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <sstream>
+
+#include "liblvgl/libs/thorvg/rapidjson/document.h"
 
 namespace path {
 
@@ -164,6 +168,258 @@ void infer_headings(std::vector<PathPoint>& points,
     }
 }
 
+std::size_t line_at_offset(const std::string& text, std::size_t offset) {
+    std::size_t line = 1;
+    for (std::size_t i = 0; i < offset && i < text.size(); ++i) {
+        if (text[i] == '\n') ++line;
+    }
+    return line;
+}
+
+bool json_number(const rapidjson::Value& object, const char* key,
+                 double& value, bool required = true) {
+    if (!object.HasMember(key)) return !required;
+    const rapidjson::Value& field = object[key];
+    if (!field.IsNumber()) return false;
+    value = field.GetDouble();
+    return std::isfinite(value);
+}
+
+bool json_string(const rapidjson::Value& object, const char* key,
+                 std::string& value, bool required = true) {
+    if (!object.HasMember(key)) return !required;
+    const rapidjson::Value& field = object[key];
+    if (!field.IsString()) return false;
+    value.assign(field.GetString(), field.GetStringLength());
+    return true;
+}
+
+std::string json_scalar_to_string(const rapidjson::Value& value) {
+    if (value.IsString()) {
+        return std::string(value.GetString(), value.GetStringLength());
+    }
+    if (value.IsBool()) return value.GetBool() ? "true" : "false";
+    std::ostringstream stream;
+    stream << std::setprecision(15) << value.GetDouble();
+    return stream.str();
+}
+
+bool parse_versioned_json(const std::string& text, ParsedPath& parsed,
+                          ParseErrorCode& code, std::size_t& error_line,
+                          std::string& message) {
+    std::string json_text = text;
+    if (json_text.size() >= 3 &&
+        static_cast<unsigned char>(json_text[0]) == 0xEF &&
+        static_cast<unsigned char>(json_text[1]) == 0xBB &&
+        static_cast<unsigned char>(json_text[2]) == 0xBF) {
+        json_text.erase(0, 3);
+    }
+    rapidjson::Document document;
+    document.Parse(json_text.c_str());
+    if (document.HasParseError()) {
+        code = ParseErrorCode::InvalidRoutine;
+        error_line = line_at_offset(json_text, document.GetErrorOffset());
+        message = "Invalid autonomous JSON.";
+        return false;
+    }
+    if (!document.IsObject()) {
+        code = ParseErrorCode::InvalidRoutine;
+        message = "Autonomous JSON must be an object.";
+        return false;
+    }
+
+    std::string format;
+    if (!json_string(document, "format", format) || format != "batman.auton") {
+        code = ParseErrorCode::InvalidRoutine;
+        message = "Expected format \"batman.auton\".";
+        return false;
+    }
+    if (!document.HasMember("version") || !document["version"].IsInt() ||
+        document["version"].GetInt() != 2) {
+        code = ParseErrorCode::UnsupportedVersion;
+        message = "Unsupported autonomous JSON version; expected version 2.";
+        return false;
+    }
+
+    ParsedPath result;
+    result.is_versioned_json = true;
+    if (!json_string(document, "name", result.name, false)) {
+        code = ParseErrorCode::InvalidRoutine;
+        message = "Routine name must be a string.";
+        return false;
+    }
+    if (document.HasMember("mode")) {
+        if (!json_string(document, "mode", result.mode)) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine mode must be a string.";
+            return false;
+        }
+    }
+    if (result.mode != "GAME" && result.mode != "SKILLS") {
+        code = ParseErrorCode::InvalidRoutine;
+        message = "Routine mode must be GAME or SKILLS.";
+        return false;
+    }
+
+    if (document.HasMember("settings")) {
+        const rapidjson::Value& settings = document["settings"];
+        if (!settings.IsObject()) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine settings must be an object.";
+            return false;
+        }
+        if (settings.HasMember("route") &&
+            !json_string(settings, "route", result.route)) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine route must be a string.";
+            return false;
+        }
+        if (result.route != "BOOMERANG" && result.route != "TURN_DRIVE_TURN") {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine route must be BOOMERANG or TURN_DRIVE_TURN.";
+            return false;
+        }
+        if (settings.HasMember("backwards")) {
+            if (!settings["backwards"].IsBool()) {
+                code = ParseErrorCode::InvalidRoutine;
+                message = "Routine setting \"backwards\" must be a boolean.";
+                return false;
+            }
+            result.backwards = settings["backwards"].GetBool();
+        }
+        if (settings.HasMember("speed") &&
+            (!json_number(settings, "speed", result.default_speed) ||
+             result.default_speed < 1.0 || result.default_speed > 127.0)) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine speed must be from 1 to 127.";
+            return false;
+        }
+    }
+
+    if (!document.HasMember("steps") || !document["steps"].IsArray() ||
+        document["steps"].Empty()) {
+        code = ParseErrorCode::InvalidRoutine;
+        message = "Routine steps must be a non-empty array.";
+        return false;
+    }
+
+    for (rapidjson::Value::ConstValueIterator it = document["steps"].Begin();
+         it != document["steps"].End(); ++it) {
+        const rapidjson::Value& source = *it;
+        if (!source.IsObject()) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine step must be an object.";
+            return false;
+        }
+        std::string type;
+        if (!json_string(source, "type", type)) {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Routine step requires a string type.";
+            return false;
+        }
+
+        ParsedRoutineStep step;
+        if (type == "pose") {
+            double x = 0.0, y = 0.0, heading = 0.0;
+            double speed = result.default_speed;
+            if (!json_number(source, "x", x) ||
+                !json_number(source, "y", y) ||
+                !json_number(source, "headingDeg", heading) ||
+                !json_number(source, "speed", speed, false) ||
+                speed < 0.0 || speed > 127.0) {
+                code = ParseErrorCode::InvalidRoutine;
+                message = "Pose requires finite x, y, headingDeg, and speed from 0 to 127.";
+                return false;
+            }
+            step.type = ParsedRoutineStep::Type::Pose;
+            step.point.x = math::fieldunit<>(x);
+            step.point.y = math::fieldunit<>(y);
+            step.point.speed =
+                math::powerunit<math::PowerUnits::RAW_VOLTAGE>(speed);
+            step.point.heading = normalize_heading(90.0 - heading);
+            step.point.heading_was_explicit = true;
+            step.point_index = result.points.size();
+            result.points.push_back(step.point);
+        } else if (type == "action") {
+            double point = static_cast<double>(result.points.size());
+            if (source.HasMember("point") &&
+                (!json_number(source, "point", point) ||
+                 point < 0.0 || std::floor(point) != point ||
+                 point != static_cast<double>(result.points.size()))) {
+                code = ParseErrorCode::InvalidRoutine;
+                message = "Action point must match the next path point.";
+                return false;
+            }
+            step.type = ParsedRoutineStep::Type::Action;
+            step.point_index = static_cast<std::size_t>(point);
+            if (!json_string(source, "name", step.name) ||
+                step.name.empty()) {
+                code = ParseErrorCode::InvalidRoutine;
+                message = "Action requires a non-empty name.";
+                return false;
+            }
+            if (source.HasMember("values")) {
+                if (!source["values"].IsArray()) {
+                    code = ParseErrorCode::InvalidRoutine;
+                    message = "Action values must be an array of numbers.";
+                    return false;
+                }
+                for (rapidjson::Value::ConstValueIterator value =
+                         source["values"].Begin();
+                     value != source["values"].End(); ++value) {
+                    if (!value->IsNumber() || !std::isfinite(value->GetDouble())) {
+                        code = ParseErrorCode::InvalidRoutine;
+                        message = "Action values must be finite numbers.";
+                        return false;
+                    }
+                    step.values.push_back(value->GetDouble());
+                }
+            }
+        } else if (type == "command") {
+            step.type = ParsedRoutineStep::Type::Command;
+            if (!json_string(source, "name", step.name) ||
+                step.name.empty() || !source.HasMember("args") ||
+                !source["args"].IsArray()) {
+                code = ParseErrorCode::InvalidRoutine;
+                message = "Command requires a non-empty name and an args array.";
+                return false;
+            }
+            for (rapidjson::Value::ConstValueIterator arg =
+                     source["args"].Begin();
+                 arg != source["args"].End(); ++arg) {
+                if (!arg->IsString() && !arg->IsNumber() && !arg->IsBool()) {
+                    code = ParseErrorCode::InvalidRoutine;
+                    message = "Command arguments must be strings, numbers, or booleans.";
+                    return false;
+                }
+                if (arg->IsNumber() && !std::isfinite(arg->GetDouble())) {
+                    code = ParseErrorCode::InvalidRoutine;
+                    message = "Command arguments must be finite.";
+                    return false;
+                }
+                step.args.push_back(json_scalar_to_string(*arg));
+            }
+        } else {
+            code = ParseErrorCode::InvalidRoutine;
+            message = "Unknown routine step type: " + type;
+            return false;
+        }
+        result.steps.push_back(step);
+    }
+
+    if (result.points.empty() &&
+        std::none_of(result.steps.begin(), result.steps.end(),
+                     [](const ParsedRoutineStep& step) {
+                         return step.type == ParsedRoutineStep::Type::Command;
+                     })) {
+        code = ParseErrorCode::NoPoints;
+        message = "Routine contains no executable steps.";
+        return false;
+    }
+    parsed = result;
+    return true;
+}
+
 } // namespace
 
 void JerryIOPathParser::set_error(ParseError* error,
@@ -188,6 +444,20 @@ bool JerryIOPathParser::parse_text(const std::string& text,
         set_error(error, ParseErrorCode::InvalidOption, 0,
                   "single_point_heading must be finite.");
         return false;
+    }
+
+    const std::string::size_type first_character =
+        text.find_first_not_of(" \t\r\n\357\273\277");
+    if (first_character != std::string::npos && text[first_character] == '{') {
+        ParseErrorCode code = ParseErrorCode::None;
+        std::size_t error_line = 0;
+        std::string message;
+        if (!parse_versioned_json(text, parsed, code, error_line, message)) {
+            set_error(error, code, error_line, message);
+            return false;
+        }
+        output = parsed;
+        return true;
     }
 
     std::istringstream input(text);

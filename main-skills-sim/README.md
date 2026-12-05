@@ -96,8 +96,9 @@ The Route page offers five:
 | Route 17 | An older, slower route |
 | Route 19 (wall checks on) | Route 17 with its distance-sensor checks switched on at each Loader visit |
 
-Route 22 is the file `robot-copy/static/skills_route.txt`; the others are in `model-3d/routes/`. A route is a
-text file with one step per line, and the top of the route 22 file explains every kind of step.
+Route 22 is the legacy file `robot-copy/static/skills_route.txt`; the others are in `model-3d/routes/`. These
+bundled routes remain readable as text for compatibility. Routes saved from the editor use the versioned
+`batman.auton` JSON format.
 
 The points and times come from the model, not from the real robot.
 
@@ -132,8 +133,13 @@ route that has only its start, and your first click on the tiles is the first po
   "Click the field to add points" and click on the tiles.
 - **Play** drives the working copy from the start. **Play from step** runs quickly up to the selected step
   and at real speed from there.
-- **Save** needs a name. The route is written to `model-3d/routes/mine/` and joins the Route page. "Delete
+- **Save** needs a name. The route is written as `model-3d/routes/mine/SLUG.auton.json` and joins the Route page.
+  The JSON uses ordered `command` steps with string arguments; legacy text routes still load. "Delete
   route" removes a route you saved (press it twice).
+
+Saved Main Skills routes are simulator routes. The V5 runtime in this repository only executes named commands
+that have an explicit handler registered in `AutonQueue`; it rejects unsupported command names rather than
+silently skipping them.
 
 ## Skills field or playing field
 
@@ -151,5 +157,5 @@ Match. Only the layout changes: the clock and the score are still the Skills one
 | `model-3d/vendor/` | Three.js (3D graphics) and Rapier (physics), made by others, with their licences |
 | `model-3d/routes/` | The other routes |
 | `desktop-app/`, `tools/build-app.ps1` | What the app is built from |
-| `model-3d/routes/mine/` | Routes saved from the route editor (made when you first save one) |
+| `model-3d/routes/mine/` | Versioned JSON routes saved from the route editor (made when you first save one) |
 | `robot-copy/static/skills_route.txt` | Route 22, a copy of the file in the robot program |

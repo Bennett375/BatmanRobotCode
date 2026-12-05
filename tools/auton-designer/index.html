@@ -442,15 +442,15 @@
   <section class="panel page min" id="p-route">
     <header><h3>Robot autonomous routine</h3></header>
     <div class="body">
-      <div class="note">These files use the same PATH.JERRYIO points and registered actions that the robot loads from static/.</div>
+      <div class="note">The robot loads versioned .auton.json routines and keeps reading older PATH.JERRYIO text files.</div>
       <div class="grid g2" id="route-picks"></div>
       <div class="note" id="route-note">Reading the route file…</div>
       <ol id="route-list" class="route"></ol>
       <div class="route-callout"><strong>One run control</strong><span>Choose a route here, then use <b>Run route</b> in the top bar. The same control becomes Stop route while it is running.</span></div>
       <button id="btn-route-reload" class="route-reload">Reload selected routine</button>
       <div class="grid g2">
-        <button id="btn-route-open">Open .auton.txt from computer</button>
-        <input id="route-file" type="file" accept=".txt,.auton.txt" hidden>
+        <button id="btn-route-open">Open routine from computer</button>
+        <input id="route-file" type="file" accept=".json,.auton.json,.txt,.auton.txt" hidden>
       </div>
     </div>
   </section>
@@ -480,7 +480,7 @@
     <div id="build-routine-list" role="list"></div>
   </div>
 </dialog>
-<input id="build-routine-file" type="file" accept=".txt,.auton.txt" hidden>
+<input id="build-routine-file" type="file" accept=".json,.auton.json,.txt,.auton.txt" hidden>
 
 <dialog id="rename-routine-dialog" class="panel" aria-labelledby="rename-routine-title">
   <div class="routine-dialog-header">

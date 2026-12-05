@@ -18,6 +18,8 @@ let debugPort = null;
 let electron = null;
 let browserPage = null;
 let cdp = null;
+let lastRunStatusAt = null;
+let lastRunHidden = false;
 let nextMessageId = 0;
 let startInProgress = false;
 const pendingMessages = new Map();
@@ -174,6 +176,11 @@ async function waitForPhysics() {
   throw new Error('The planner physics engine did not become ready within 90 seconds.');
 }
 
+async function callBuild(method, ...args) {
+  await ensurePlanner();
+  return evaluate(`window.sim.build.${method}(${args.map((value) => JSON.stringify(value)).join(',')})`);
+}
+
 server.registerTool('start_auton_run', {
   title: 'Start autonomous simulation',
   description: 'Start a Skills or game autonomous routine in the planner simulation. Returns the initial robot pose, target, and error as JSON.',
@@ -204,6 +211,8 @@ server.registerTool('start_auton_run', {
     activeRunId = runId;
     const snapshot = { runId, routeId, ...(await currentState()) };
     runs.set(runId, snapshot);
+    lastRunStatusAt = Date.now();
+    lastRunHidden = await evaluate('document.hidden');
     return toolResult(snapshot);
   } catch (error) {
     return toolError(error);
@@ -220,12 +229,31 @@ server.registerTool('get_auton_run_status', {
   },
 }, async ({ runId }) => {
   try {
-    if (startInProgress) throw new Error('Wait for the route start to finish before stopping a run.');
+    if (startInProgress) throw new Error('Wait for the route start to finish before checking its status.');
     const previous = runs.get(runId);
     if (!previous) throw new Error(`Unknown simulation run: ${runId}`);
     if (runId !== activeRunId) return toolResult(previous);
-    const snapshot = { runId, routeId: previous.routeId, ...(await currentState()) };
+    let state = await currentState();
+    const hidden = await evaluate('document.hidden');
+    if (state.status === 'running' && hidden && lastRunHidden && lastRunStatusAt !== null) {
+      const elapsed = Math.min((Date.now() - lastRunStatusAt) / 1000, 60);
+      if (elapsed > 0) {
+        await evaluate(`(() => {
+          let remaining = ${JSON.stringify(elapsed)};
+          while (remaining > 0) {
+            const step = Math.min(remaining, 0.25);
+            window.sim.advance(step);
+            remaining -= step;
+          }
+        })()`);
+        state = await currentState();
+      }
+    }
+    lastRunStatusAt = Date.now();
+    lastRunHidden = hidden;
+    const snapshot = { runId, routeId: previous.routeId, ...state };
     runs.set(runId, snapshot);
+    if (snapshot.status !== 'running') lastRunStatusAt = null;
     return toolResult(snapshot);
   } catch (error) {
     return toolError(error);
@@ -240,6 +268,7 @@ server.registerTool('stop_auton_run', {
   },
 }, async ({ runId }) => {
   try {
+    if (startInProgress) throw new Error('Wait for the route start to finish before stopping a run.');
     const previous = runs.get(runId);
     if (!previous) throw new Error(`Unknown simulation run: ${runId}`);
     if (runId === activeRunId) {
@@ -247,9 +276,109 @@ server.registerTool('stop_auton_run', {
       await evaluate('window.sim.stopRoute(); window.sim.run.active = false; window.sim.run.over = true; window.sim.getRunState()');
       const snapshot = { runId, routeId: previous.routeId, ...(await currentState()) };
       runs.set(runId, snapshot);
+      lastRunStatusAt = null;
       return toolResult(snapshot);
     }
     return toolResult(previous);
+  } catch (error) {
+    return toolError(error);
+  }
+});
+
+const waypointSchema = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  headingDeg: z.number().finite().optional().describe('Counter-clockwise from +X; omitted headings follow the path.'),
+}).strict();
+const actionSchema = z.object({
+  point: z.number().int().min(0),
+  name: z.string().regex(/^[a-z][a-z0-9_]*$/i),
+  values: z.array(z.number().finite()).default([]),
+}).strict();
+
+server.registerTool('list_auton_routines', {
+  title: 'List saved autonomous routines',
+  description: 'List routines saved in the planner library, including IDs for editing or exporting.',
+}, async () => {
+  try {
+    return toolResult({ routines: await callBuild('listAutonRoutines') });
+  } catch (error) {
+    return toolError(error);
+  }
+});
+
+server.registerTool('get_auton_routine', {
+  title: 'Get autonomous routine',
+  description: 'Read one saved routine including its centered .auton.json waypoints, settings, and actions.',
+  inputSchema: { routineId: z.string().min(1) },
+}, async ({ routineId }) => {
+  try {
+    return toolResult(await callBuild('getAutonRoutine', routineId));
+  } catch (error) {
+    return toolError(error);
+  }
+});
+
+server.registerTool('create_auton_routine', {
+  title: 'Create autonomous routine',
+  description: 'Create and save an editable robot routine. Waypoints use centered field coordinates in inches; optional headingDeg is counter-clockwise from +X. Omit headings to have them inferred from the path.',
+  inputSchema: {
+    name: z.string().trim().min(1).max(100),
+    mode: z.enum(['GAME', 'SKILLS']).optional(),
+    route: z.enum(['BOOMERANG', 'TURN_DRIVE_TURN']).optional(),
+    backwards: z.boolean().optional(),
+    speed: z.number().int().min(1).max(127).optional(),
+    waypoints: z.array(waypointSchema).max(500).optional(),
+    actions: z.array(actionSchema).max(500).optional(),
+  },
+}, async (input) => {
+  try {
+    return toolResult(await callBuild('createAutonRoutine', input));
+  } catch (error) {
+    return toolError(error);
+  }
+});
+
+server.registerTool('edit_auton_routine', {
+  title: 'Edit autonomous routine',
+  description: 'Update a saved routine by ID. Supplied waypoints replace the full waypoint list; supplied actions replace the full action list. Coordinates are centered field inches; headings are counter-clockwise from +X.',
+  inputSchema: {
+    routineId: z.string().min(1),
+    name: z.string().trim().min(1).max(100).optional(),
+    mode: z.enum(['GAME', 'SKILLS']).optional(),
+    route: z.enum(['BOOMERANG', 'TURN_DRIVE_TURN']).optional(),
+    backwards: z.boolean().optional(),
+    speed: z.number().int().min(1).max(127).optional(),
+    waypoints: z.array(waypointSchema).max(500).optional(),
+    actions: z.array(actionSchema).max(500).optional(),
+  },
+}, async ({ routineId, ...patch }) => {
+  try {
+    if (Object.values(patch).every((value) => value === undefined)) {
+      throw new Error('Provide at least one routine field to edit.');
+    }
+    return toolResult(await callBuild('editAutonRoutine', routineId, patch));
+  } catch (error) {
+    return toolError(error);
+  }
+});
+
+server.registerTool('export_auton_routine', {
+  title: 'Export autonomous routine',
+  description: 'Export a saved routine as robot-compatible .auton.json content. The returned JSON includes the filename and exact file text.',
+  inputSchema: { routineId: z.string().min(1) },
+}, async ({ routineId }) => {
+  try {
+    const exported = await callBuild('exportAutonRoutine', routineId);
+    const name = String(exported.routine?.name || 'robot-routine')
+      .trim().replace(/[^a-z0-9_-]+/gi, '-') || 'robot-routine';
+    return toolResult({
+      routineId,
+      filename: `${name}.auton.json`,
+      contentType: 'application/json',
+      content: exported.text,
+      routine: exported.routine,
+    });
   } catch (error) {
     return toolError(error);
   }
