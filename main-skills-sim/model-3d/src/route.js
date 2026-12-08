@@ -1,5 +1,7 @@
-// The bundled Skills routes are legacy command text, read here for compatibility.
-// Routes created by this editor are saved as versioned JSON command steps.
+// The Skills route. It is written down once, in robot-copy/static/skills_route.txt, and read twice: by the robot
+// program (robot-copy/src/autonomous/skills_route.cpp) and by this file. The grammar is described at the top of
+// the route file; keep this reader and the C++ one in step when a command is added.
+// Routes saved from the route editor are JSON instead (the batman.auton format, version 2); both are read here.
 import { FIELD } from './field-data.js';
 
 export const ROUTE_URL = '../robot-copy/static/skills_route.txt';
@@ -105,6 +107,9 @@ export async function saveUserRoute(name, text) {
   if (!draft.length) throw new Error('the route file has no steps');
   const invalid = draft.find((step) => !hasCommand(step.command) || CHECK[step.command](step.args));
   if (invalid) throw new Error(`cannot save invalid step: ${stepText(invalid)}`);
+  // The comment lines above a step are kept with it as that step's notes, so they come back when the route is opened
+  // again; the top-level notes hold them all for tools that read only those.
+  const notesOf = (step) => (step.lead || []).map((line) => line.replace(/^\s*#\s?/, '')).filter(Boolean);
   const canonical = {
     format: 'batman.auton',
     version: 2,
@@ -116,8 +121,9 @@ export async function saveUserRoute(name, text) {
       name: step.command,
       args: step.args,
       ...(step.comment ? { comment: step.comment } : {}),
+      ...(notesOf(step).length ? { notes: notesOf(step) } : {}),
     })),
-    notes: draft.flatMap((step) => step.lead || []).map((line) => line.replace(/^\s*#\s?/, '')).filter(Boolean),
+    notes: draft.flatMap(notesOf),
   };
   await post('save', slug, JSON.stringify(canonical, null, 2) + '\n');
   let r = ROUTES.find((x) => x.id === 'mine:' + slug);
@@ -151,7 +157,7 @@ export function parseDraft(text) {
         command: step.name.toLowerCase(),
         args: step.args.map(String),
         comment: typeof step.comment === 'string' ? step.comment : '',
-        lead: [],
+        lead: index && Array.isArray(step.notes) ? step.notes.filter((n) => typeof n === 'string').map((n) => '# ' + n) : [],
       };
     });
   }

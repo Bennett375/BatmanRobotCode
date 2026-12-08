@@ -106,6 +106,11 @@ try {
         if (-not $ctx.Request.Url.AbsolutePath.EndsWith('/')) { $res.Redirect($ctx.Request.Url.AbsolutePath + '/'); $res.Close(); continue }
         $path = Join-Path $path 'index.html'
       }
+      # A route saved as text by an older version is asked for by its .auton.json name; hand out the text file.
+      if (-not (Test-Path $path -PathType Leaf) -and $path -like (Join-Path $routesDir '*.auton.json')) {
+        $legacy = $path -replace '\.auton\.json$', '.txt'
+        if (Test-Path $legacy -PathType Leaf) { $path = $legacy }
+      }
       if (Test-Path $path -PathType Leaf) {
         $bytes = [System.IO.File]::ReadAllBytes($path)
         $ext = [System.IO.Path]::GetExtension($path).ToLowerInvariant()

@@ -22,6 +22,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -116,8 +117,11 @@ class SimFiles
         if (path.IndexOf("..", StringComparison.Ordinal) >= 0 || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0) return null;
         if (path.StartsWith(MinePath, StringComparison.OrdinalIgnoreCase))
         {
-            Match m = Regex.Match(path.Substring(MinePath.Length), "^([a-z0-9][a-z0-9-]{0,39})\\.txt$");
-            return m.Success ? ReadFile(RouteFile(m.Groups[1].Value)) : null;
+            // A route saved as text by an older version is asked for by its .auton.json name too.
+            Match m = Regex.Match(path.Substring(MinePath.Length), "^([a-z0-9][a-z0-9-]{0,39})\\.(auton\\.json|txt)$");
+            if (!m.Success) return null;
+            string slug = m.Groups[1].Value;
+            return m.Groups[2].Value == "txt" ? ReadFile(OldRouteFile(slug)) : ReadFile(RouteFile(slug)) ?? ReadFile(OldRouteFile(slug));
         }
         if (folder == null) { byte[] bytes; return packed.TryGetValue(path, out bytes) ? bytes : null; }
         // Nothing beside the simulator's own two folders is ever handed out.
@@ -126,7 +130,9 @@ class SimFiles
     }
 
     static byte[] ReadFile(string file) { return File.Exists(file) ? File.ReadAllBytes(file) : null; }
-    string RouteFile(string slug) { return Path.Combine(routes, slug + ".txt"); }
+    // Routes are saved as SLUG.auton.json (the batman.auton format); older versions saved SLUG.txt.
+    string RouteFile(string slug) { return Path.Combine(routes, slug + ".auton.json"); }
+    string OldRouteFile(string slug) { return Path.Combine(routes, slug + ".txt"); }
 
     // The same three addresses as model-3d\serve.ps1: the list of saved routes, save one, delete one.
     public string RouteApi(string path, string method, string slug, Stream body, out int status)
@@ -139,6 +145,7 @@ class SimFiles
         if (path == "api/routes/delete")
         {
             if (File.Exists(file)) File.Delete(file);
+            if (File.Exists(OldRouteFile(slug))) File.Delete(OldRouteFile(slug));
             return "{\"ok\":true}";
         }
         string text = "";
@@ -154,18 +161,43 @@ class SimFiles
         var list = new StringBuilder();
         if (Directory.Exists(routes))
         {
-            string[] files = Directory.GetFiles(routes, "*.txt");
-            Array.Sort(files, StringComparer.OrdinalIgnoreCase);
+            var files = new List<string>(Directory.GetFiles(routes, "*.auton.json"));
+            files.AddRange(Directory.GetFiles(routes, "*.txt"));
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>();
             foreach (string f in files)
             {
-                string slug = Path.GetFileNameWithoutExtension(f), firstLine;
-                using (var reader = new StreamReader(f, Encoding.UTF8)) firstLine = reader.ReadLine() ?? "";
-                Match m = Regex.Match(firstLine, "^# ROUTE \"(.+)\"");
+                string file = Path.GetFileName(f);
+                bool json = file.EndsWith(".auton.json", StringComparison.OrdinalIgnoreCase);
+                string slug = json ? file.Substring(0, file.Length - ".auton.json".Length) : Path.GetFileNameWithoutExtension(f);
+                if (!Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$") || !seen.Add(slug)) continue;
+                string name = json ? NameInJson(f, slug) : NameInText(f, slug);
                 if (list.Length > 0) list.Append(',');
-                list.Append("{\"slug\":" + Quote(slug) + ",\"name\":" + Quote(m.Success ? m.Groups[1].Value : slug) + "}");
+                list.Append("{\"slug\":" + Quote(slug) + ",\"name\":" + Quote(name) + "}");
             }
         }
         return "{\"ok\":true,\"routes\":[" + list + "]}";
+    }
+
+    // The route's name: "name" in the JSON, or the ROUTE line at the top of an old text route.
+    static string NameInJson(string file, string slug)
+    {
+        try
+        {
+            var routine = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file, Encoding.UTF8)) as Dictionary<string, object>;
+            object name;
+            if (routine != null && routine.TryGetValue("name", out name) && name is string && ((string)name).Trim().Length > 0) return ((string)name).Trim();
+            return slug;
+        }
+        catch (Exception) { return slug + " (not readable)"; }
+    }
+
+    static string NameInText(string file, string slug)
+    {
+        string firstLine;
+        using (var reader = new StreamReader(file, Encoding.UTF8)) firstLine = reader.ReadLine() ?? "";
+        Match m = Regex.Match(firstLine, "^# ROUTE \"(.+)\"");
+        return m.Success ? m.Groups[1].Value : slug;
     }
 
     public static string Failed(string why) { return "{\"ok\":false,\"error\":" + Quote(why) + "}"; }

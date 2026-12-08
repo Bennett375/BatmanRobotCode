@@ -37,7 +37,7 @@ $options = @(
     '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/warn:4', "/out:$exe",
     "/win32icon:$app\app.ico", "/win32manifest:$app\app.manifest",
     "/reference:$wv\Microsoft.Web.WebView2.Core.dll", "/reference:$wv\Microsoft.Web.WebView2.WinForms.dll",
-    '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/reference:System.IO.Compression.dll',
+    '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll', '/reference:System.IO.Compression.dll', '/reference:System.Web.Extensions.dll',
     "/resource:$zip,simulator.zip"
 )
 foreach ($n in 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader-x64.dll', 'WebView2Loader-x86.dll', 'WebView2Loader-arm64.dll') {
