@@ -1,6 +1,8 @@
 # Tiny file server for the simulator (no Node / Python needed).
 # Serves the PROJECT folder so the simulator can also read the shared route file, and saves the routes built in
-# the simulator's route editor into model-3d\routes\mine (see Invoke-RouteApi below). It only answers this computer.
+# the simulator's route editor as JSON in robot-copy\static. When the simulator sits inside the robot repository
+# the same file is mirrored to the repository's static\ folder (see Invoke-RouteApi below). It only answers this
+# computer.
 # Usage:  powershell -ExecutionPolicy Bypass -File model-3d\serve.ps1 [-Port 8123]
 # Then open http://localhost:8123/model-3d/
 # Or just double-click "Start simulator.cmd" in the project folder (it passes -Open).
@@ -14,9 +16,14 @@ $mime = @{
   '.jpeg' = 'image/jpeg'; '.svg' = 'image/svg+xml'; '.wasm' = 'application/wasm'; '.txt' = 'text/plain; charset=utf-8'
   '.md' = 'text/plain; charset=utf-8'; '.ico' = 'image/x-icon'
 }
-# Routes built in the simulator's route editor are saved here, one JSON file each. This is the only folder the
-# server ever writes to, and only through the three /api/routes addresses below.
-$routesDir = Join-Path $root 'model-3d\routes\mine'
+# Routes built in the simulator's route editor are saved here, one JSON file each, beside the bundled routes.
+# When the simulator sits inside the robot repository, the same file is also written to the repository's static\
+# folder so the robot code and the simulator share their routes. Only the /api/routes addresses below write.
+$routesDir = Join-Path $root 'robot-copy\static'
+$repoRoot = Split-Path -Parent $root
+$mirrorDir = Join-Path $repoRoot 'static'
+# Only mirror when the simulator sits inside the robot repository (it has src\ and static\ beside main-skills-sim).
+if (-not (Test-Path $mirrorDir -PathType Container) -or -not (Test-Path (Join-Path $repoRoot 'src') -PathType Container)) { $mirrorDir = $null }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 function Send-Json($res, $obj, [int]$code = 200) {
   $bytes = $utf8.GetBytes((ConvertTo-Json -InputObject $obj -Compress -Depth 4))
@@ -26,10 +33,11 @@ function Send-Json($res, $obj, [int]$code = 200) {
   $res.ContentLength64 = $bytes.Length
   $res.OutputStream.Write($bytes, 0, $bytes.Length)
 }
-# GET  /api/routes                    the saved routes: { ok, routes: [{ slug, name }] }
-# POST /api/routes/save?name=SLUG     body = canonical JSON; writes model-3d\routes\mine\SLUG.auton.json
-# POST /api/routes/delete?name=SLUG   removes that route (including any legacy .txt file)
-# A SLUG is 1 to 40 of a-z, 0-9 and "-", so it can never name a file outside that folder. Changes are only
+# GET  /api/routes                    the routes in robot-copy\static: { ok, routes: [{ slug, name }] }
+# POST /api/routes/save?name=SLUG     body = canonical JSON; writes robot-copy\static\SLUG.auton.json, and the
+#                                     same file in the repository's static\ folder when there is one
+# POST /api/routes/delete?name=SLUG   removes that route from both folders (including any legacy .txt file)
+# A SLUG is 1 to 40 of a-z, 0-9 and "-", so it can never name a file outside those folders. Changes are only
 # taken from this simulator's own page (the Origin header), not from another web site open in the browser.
 function Invoke-RouteApi($ctx, [string]$rel) {
   $req = $ctx.Request; $res = $ctx.Response
@@ -37,21 +45,16 @@ function Invoke-RouteApi($ctx, [string]$rel) {
     $list = @()
     if (Test-Path $routesDir) {
       $seen = @{}
-      foreach ($f in (Get-ChildItem $routesDir -File | Where-Object { $_.Name -match '\.auton\.json$' -or $_.Extension -eq '.txt' } | Sort-Object Name)) {
+      foreach ($f in (Get-ChildItem $routesDir -File | Where-Object { $_.Name -match '\.auton\.json$' } | Sort-Object Name)) {
         $slug = $f.BaseName -replace '\.auton$', ''
         if ($seen.ContainsKey($slug)) { continue }
         $seen[$slug] = $true
         $name = $slug
-        if ($f.Name -match '\.auton\.json$') {
-          try {
-            $routine = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($routine.name -is [string] -and $routine.name.Trim()) { $name = $routine.name.Trim() }
-          } catch {
-            $name = "$slug (invalid JSON)"
-          }
-        } else {
-          $first = [string](Get-Content -LiteralPath $f.FullName -TotalCount 1 -Encoding UTF8)
-          if ($first -match '^# ROUTE "(.+)"') { $name = $Matches[1] }
+        try {
+          $routine = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($routine.name -is [string] -and $routine.name.Trim()) { $name = $routine.name.Trim() }
+        } catch {
+          $name = "$slug (invalid JSON)"
         }
         $list += @{ slug = $slug; name = $name }
       }
@@ -64,10 +67,17 @@ function Invoke-RouteApi($ctx, [string]$rel) {
   $slug = [string]$req.QueryString['name']
   if ($slug -notmatch '^[a-z0-9][a-z0-9-]{0,39}$') { Send-Json $res @{ ok = $false; error = 'the name must be 1 to 40 letters, digits or dashes' } 400; return }
   $file = Join-Path $routesDir "$slug.auton.json"
+  $mirrorFile = if ($mirrorDir) { Join-Path $mirrorDir "$slug.auton.json" } else { $null }
   if ($rel -eq 'api/routes/delete') {
-    if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
-    $legacyFile = Join-Path $routesDir "$slug.txt"
-    if (Test-Path -LiteralPath $legacyFile -PathType Leaf) { Remove-Item -LiteralPath $legacyFile }
+    foreach ($f in @($file, $mirrorFile)) {
+      if ($f -and (Test-Path -LiteralPath $f -PathType Leaf)) { Remove-Item -LiteralPath $f }
+    }
+    foreach ($d in @($routesDir, $mirrorDir)) {
+      if ($d) {
+        $legacyFile = Join-Path $d "$slug.txt"
+        if (Test-Path -LiteralPath $legacyFile -PathType Leaf) { Remove-Item -LiteralPath $legacyFile }
+      }
+    }
     Send-Json $res @{ ok = $true }
     return
   }
@@ -77,7 +87,11 @@ function Invoke-RouteApi($ctx, [string]$rel) {
   if ($text.Length -lt 1 -or $text.Length -gt 400000) { Send-Json $res @{ ok = $false; error = 'the route is empty or too long' } 400; return }
   if (-not (Test-Path $routesDir)) { New-Item -ItemType Directory -Path $routesDir | Out-Null }
   [System.IO.File]::WriteAllText($file, $text, $utf8)
-  Send-Json $res @{ ok = $true; file = "model-3d/routes/mine/$slug.auton.json" }
+  if ($mirrorDir) {
+    if (-not (Test-Path $mirrorDir)) { New-Item -ItemType Directory -Path $mirrorDir | Out-Null }
+    [System.IO.File]::WriteAllText($mirrorFile, $text, $utf8)
+  }
+  Send-Json $res @{ ok = $true; file = "robot-copy/static/$slug.auton.json" }
 }
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
@@ -110,6 +124,11 @@ try {
       if (-not (Test-Path $path -PathType Leaf) -and $path -like (Join-Path $routesDir '*.auton.json')) {
         $legacy = $path -replace '\.auton\.json$', '.txt'
         if (Test-Path $legacy -PathType Leaf) { $path = $legacy }
+      }
+      # A route that only exists in the repository's static\ folder is handed out from there.
+      if (-not (Test-Path $path -PathType Leaf) -and $mirrorDir -and $path -like (Join-Path $routesDir '*.auton.json')) {
+        $mirrorPath = Join-Path $mirrorDir ([System.IO.Path]::GetFileName($path))
+        if (Test-Path $mirrorPath -PathType Leaf) { $path = $mirrorPath }
       }
       if (Test-Path $path -PathType Leaf) {
         $bytes = [System.IO.File]::ReadAllBytes($path)

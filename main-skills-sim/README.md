@@ -96,9 +96,10 @@ The Route page offers five:
 | Route 17 | An older, slower route |
 | Route 19 (wall checks on) | Route 17 with its distance-sensor checks switched on at each Loader visit |
 
-Route 22 is the file `robot-copy/static/skills_route.txt`; the others are in `model-3d/routes/`. These are
-text files with one step per line, and the top of the route 22 file explains every kind of step. Routes saved
-from the route editor are JSON files instead (see below).
+All five are JSON files in the `batman.auton` format, version 2, in `robot-copy/static/`: the same format Team
+Sim and the team's robot code use. The robot program's own copy of route 22 is still
+`robot-copy/static/skills_route.txt`, the text file the robot is built from, and the top of it explains every
+kind of step. Routes saved as text files by older versions still open.
 
 The points and times come from the model, not from the real robot.
 
@@ -134,12 +135,14 @@ route that has only its start, and your first click on the tiles is the first po
 - **Play** drives the working copy from the start. **Play from step** runs quickly up to the selected step
   and at real speed from there.
 - **Save** needs a name, and every step must be right first. The route is written as
-  `model-3d/routes/mine/NAME.auton.json` and joins the Route page. "Delete route" removes a route you saved
-  (press it twice).
+  `robot-copy/static/NAME.auton.json` and joins the Route page. Inside the robot repository the same file is
+  also copied to the repository's `static/` folder, so the simulator and the robot code share their routes.
+  "Delete route" removes a route you saved (press it twice).
 
 A saved route is JSON in the `batman.auton` format, version 2, the format Team Sim and the team's robot code
 use. Each step is a `command` with its arguments, for example
-`{ "type": "command", "name": "drive", "args": ["24"] }`. Routes saved as text files by older versions still open.
+`{ "type": "command", "name": "drive", "args": ["24"] }`. The built-in routes are saved in the same format, and
+routes saved as text files by older versions still open.
 
 ## Skills field or playing field
 
@@ -180,8 +183,7 @@ The browser version has no robot link: browsers cannot read the USB port without
 | `model-3d/index.html`, `model-3d/src/` | The simulator |
 | `model-3d/serve.ps1` | The small server |
 | `model-3d/vendor/` | Three.js (3D graphics) and Rapier (physics), made by others, with their licences |
-| `model-3d/routes/` | The other routes |
+| `model-3d/routes/` | The older text routes, kept so routes saved by older versions still open |
 | `desktop-app/`, `tools/build-app.ps1` | What the app is built from |
-| `model-3d/routes/mine/` | Routes saved from the route editor, as `.auton.json` files (made when you first save one) |
-| `robot-copy/static/skills_route.txt` | Route 22, a copy of the file in the robot program |
+| `robot-copy/static/` | The routes, as `.auton.json` files, and route 22 as the text file the robot is built from |
 | `recordings/` | Recordings of the real robot beside the simulator (made when the first is saved) |

@@ -1,0 +1,2194 @@
+{
+  "format": "batman.auton",
+  "version": 2,
+  "name": "Route 17 (robot code until 30 Nov)",
+  "mode": "SKILLS",
+  "settings": {
+    "route": "BOOMERANG",
+    "backwards": false,
+    "speed": 60
+  },
+  "steps": [
+    {
+      "type": "command",
+      "name": "start",
+      "args": [
+        "59.95",
+        "0.0",
+        "0.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ],
+      "notes": [
+        "--- Toggle to red: press against it, which squares the robot to the wall and turns nothing (driving into",
+        "    a Toggle does not turn it), correct the heading, then spin the flippers one",
+        "    full turn (four quarter-turns: two paddles go past the Toggle, blue then red) and back off.",
+        "    Three short pushes, not one long one: within one move the robot steers back toward the heading it began",
+        "    with, which fights the squaring. Three of 0.35 s straighten a robot set down 4 degrees turned to within",
+        "    0.2 degrees in the simulator; one push of 0.7 s left 2.4 degrees"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "square",
+      "args": [
+        "0.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "56.2",
+        "0.0",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ],
+      "notes": [
+        "--- Preload onto the red Alliance Goal from its north side: claw up, line up square behind the Goal,",
+        "    back on until the aligner stops the robot, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "4.0",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "9.5",
+        "back",
+        "50",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "23.55",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "47.1",
+        "23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out_for",
+        "127",
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.0",
+        "8.1",
+        "70",
+        "for",
+        "2500"
+      ],
+      "notes": [
+        "--- first tape-line stack (the yellow Pin in a Cup east of the Goal), with the claw: off the Goal, and",
+        "    while turning the back of the robot to the stack the lift goes to 200 and the claw to its highest",
+        "    angle. Reverse until the claw is over the stack, rollers in, claw down to 90, lift down. Then back",
+        "    the way it came with the lift already rising, and onto the Goal"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "117.5",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "200",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-30.5",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "29.7",
+        "20.1",
+        "back",
+        "60",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "90"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "200"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "399",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.3",
+        "8.3",
+        "70",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "23.55",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "47.1",
+        "23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "495"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.0",
+        "8.1",
+        "70",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "200",
+        "nowait"
+      ],
+      "notes": [
+        "--- second tape-line stack (south of the Goal), with the claw, on the way to the Loader: reverse down the",
+        "    lane between the Goal and the red wall, turn the back to the stack, reverse over it, pick it up; then",
+        "    turn the back to the Goal, reverse to its south side, square up, back on, let go. No turn here is more",
+        "    than 90 degrees, and the robot ends having turned half a circle the same way round as it will turn back."
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "117.5",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-137.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "60.0",
+        "20.5",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "58.2",
+        "34.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-52.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "52.1",
+        "41.2",
+        "back",
+        "50",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "90"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "200"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "833",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "46.8",
+        "38.8",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "23.55",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "47.1",
+        "23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "931"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "40.0",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ],
+      "notes": [
+        "--- match load 1: the lift and claw come down on the way; curve in to the lower red Loader through a",
+        "    pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw",
+        "    up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.2",
+        "55.2",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "55.0",
+        "58.3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "8",
+        "60",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait_load",
+      "args": [
+        "3600",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "front",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "left",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "53.6",
+        "58.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "847",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "46.6",
+        "42.0",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "1268"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "23.55",
+        "back",
+        "50",
+        "within",
+        "10.5",
+        "for",
+        "1500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "47.1",
+        "23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "1366"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "40.0",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ],
+      "notes": [
+        "--- match load 2: the lift and claw come down on the way; curve in to the lower red Loader through a",
+        "    pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw",
+        "    up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.2",
+        "55.2",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "55.0",
+        "58.3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "8",
+        "60",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait_load",
+      "args": [
+        "3600",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "front",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "left",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "53.6",
+        "58.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "1268",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "46.6",
+        "42.0",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "1704"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "23.55",
+        "back",
+        "50",
+        "within",
+        "10.5",
+        "for",
+        "1500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "47.1",
+        "23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "1801"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "47.1",
+        "40.0",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "load",
+      "args": [
+        "pin"
+      ],
+      "notes": [
+        "--- now the second red Alliance Goal (the one toward the audience wall). The first holds five Pins, which",
+        "    is as tall as a stack is to go. A Goal can only be started by a Pin with no Cup under it, so the drive",
+        "    team loads a Pin only. The Goal is behind the robot as it leaves the Loader: reverse to a point west of",
+        "    it, square up, back on until the aligner stops the robot, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.2",
+        "55.2",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "55.0",
+        "58.3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "8",
+        "60",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait_load",
+      "args": [
+        "3600",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "front",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "left",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "53.6",
+        "58.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "44.0",
+        "51.3",
+        "back",
+        "within",
+        "3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "38.7",
+        "47.1",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "23.55",
+        "47.1",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1400"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "23.55",
+        "47.1"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out_for",
+        "127",
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "39.9",
+        "48.8",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "load",
+      "args": [
+        "both"
+      ],
+      "notes": [
+        "--- second Goal, Pin 2: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal",
+        "    with the lift rising, square up, back on, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.2",
+        "56.7",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "55.0",
+        "57.9",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "8",
+        "60",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait_load",
+      "args": [
+        "3600",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "front",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "left",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "53.2",
+        "58.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "46.0",
+        "52.9",
+        "back",
+        "within",
+        "3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "399",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "38.7",
+        "47.1",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "23.55",
+        "47.1",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1400"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "23.55",
+        "47.1"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "495"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "39.9",
+        "48.8",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ],
+      "notes": [
+        "--- second Goal, Pin 3: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal",
+        "    with the lift rising, square up, back on, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "0",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "48.2",
+        "56.7",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "55.0",
+        "57.9",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "in"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "8",
+        "60",
+        "for",
+        "1300"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait_load",
+      "args": [
+        "3600",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "front",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wall",
+      "args": [
+        "left",
+        "log"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "intake",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "53.2",
+        "58.7",
+        "back",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "46.0",
+        "52.9",
+        "back",
+        "within",
+        "3",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "833",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "38.7",
+        "47.1",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "0.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "23.55",
+        "47.1",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "1400"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "-3.5",
+        "45",
+        "for",
+        "600"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "23.55",
+        "47.1"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "931"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "39.9",
+        "48.8",
+        "80",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0",
+        "nowait"
+      ],
+      "notes": [
+        "--- the audience-side Toggle, so the yellow halves on the second Goal count: lift down on the way, round",
+        "    the field side of that Goal (the lane between it and the wall is only as wide as the robot, and the",
+        "    wall stack stands in it), turn to face the Toggle, drive into it (aimed about 2 in past contact, so the",
+        "    move ends on its time limit) and spin the flippers one full turn while pressed against it"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-134.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "28.2",
+        "31.2",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "10.2",
+        "39.2",
+        "within",
+        "5",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "0.0",
+        "53.2",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90.0",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "12",
+        "70",
+        "for",
+        "650"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": []
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "0.1",
+        "27.0",
+        "back",
+        "for",
+        "2500"
+      ],
+      "notes": [
+        "--- finish in the Midfield: straight back from the Toggle, which is the shortest way in"
+      ]
+    }
+  ],
+  "notes": [
+    "--- Toggle to red: press against it, which squares the robot to the wall and turns nothing (driving into",
+    "    a Toggle does not turn it), correct the heading, then spin the flippers one",
+    "    full turn (four quarter-turns: two paddles go past the Toggle, blue then red) and back off.",
+    "    Three short pushes, not one long one: within one move the robot steers back toward the heading it began",
+    "    with, which fights the squaring. Three of 0.35 s straighten a robot set down 4 degrees turned to within",
+    "    0.2 degrees in the simulator; one push of 0.7 s left 2.4 degrees",
+    "--- Preload onto the red Alliance Goal from its north side: claw up, line up square behind the Goal,",
+    "    back on until the aligner stops the robot, let go",
+    "--- first tape-line stack (the yellow Pin in a Cup east of the Goal), with the claw: off the Goal, and",
+    "    while turning the back of the robot to the stack the lift goes to 200 and the claw to its highest",
+    "    angle. Reverse until the claw is over the stack, rollers in, claw down to 90, lift down. Then back",
+    "    the way it came with the lift already rising, and onto the Goal",
+    "--- second tape-line stack (south of the Goal), with the claw, on the way to the Loader: reverse down the",
+    "    lane between the Goal and the red wall, turn the back to the stack, reverse over it, pick it up; then",
+    "    turn the back to the Goal, reverse to its south side, square up, back on, let go. No turn here is more",
+    "    than 90 degrees, and the robot ends having turned half a circle the same way round as it will turn back.",
+    "--- match load 1: the lift and claw come down on the way; curve in to the lower red Loader through a",
+    "    pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw",
+    "    up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go",
+    "--- match load 2: the lift and claw come down on the way; curve in to the lower red Loader through a",
+    "    pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw",
+    "    up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go",
+    "--- now the second red Alliance Goal (the one toward the audience wall). The first holds five Pins, which",
+    "    is as tall as a stack is to go. A Goal can only be started by a Pin with no Cup under it, so the drive",
+    "    team loads a Pin only. The Goal is behind the robot as it leaves the Loader: reverse to a point west of",
+    "    it, square up, back on until the aligner stops the robot, let go",
+    "--- second Goal, Pin 2: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal",
+    "    with the lift rising, square up, back on, let go",
+    "--- second Goal, Pin 3: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal",
+    "    with the lift rising, square up, back on, let go",
+    "--- the audience-side Toggle, so the yellow halves on the second Goal count: lift down on the way, round",
+    "    the field side of that Goal (the lane between it and the wall is only as wide as the robot, and the",
+    "    wall stack stands in it), turn to face the Toggle, drive into it (aimed about 2 in past contact, so the",
+    "    move ends on its time limit) and spin the flippers one full turn while pressed against it",
+    "--- finish in the Midfield: straight back from the Toggle, which is the shortest way in"
+  ]
+}

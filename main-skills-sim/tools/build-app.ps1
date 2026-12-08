@@ -18,10 +18,10 @@ $exe  = if ($Out) { $Out } else { Join-Path $root 'Main Skills Sim.exe' }
 $csc  = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $zip  = Join-Path ([System.IO.Path]::GetTempPath()) ('main-skills-sim-' + [guid]::NewGuid().ToString('N') + '.zip')
 
-# Everything the page reads, without the routes saved on this computer.
+# Everything the page reads. The bundled routes, and the robot's own skills_route.txt, are in robot-copy\static.
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $files = @(Get-ChildItem (Join-Path $root 'model-3d') -Recurse -File | Where-Object { $_.FullName -notlike '*\routes\mine\*' -and $_.Extension -ne '.ps1' })
-$files += Get-Item (Join-Path $root 'robot-copy\static\skills_route.txt')
+$files += Get-ChildItem (Join-Path $root 'robot-copy\static') -File
 $archive = [System.IO.Compression.ZipFile]::Open($zip, 'Create')
 try {
     foreach ($f in $files) {

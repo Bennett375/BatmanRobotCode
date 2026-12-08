@@ -1396,7 +1396,7 @@ window.addEventListener('resize', resize); resize();
 // applyPixelRatio, which also resizes the ambient-occlusion buffers.
 settings = initSettings({ scene, renderer, lights: { key, fill, hemi }, field, store, say,
   applyPixelRatio: (ratio) => { renderer.setPixelRatio(ratio); resize(); } });
-// Route menu, Edit mode (route-editor.js), and the routes saved from it (serve.ps1 keeps them in routes/mine).
+// Route menu, Edit mode (route-editor.js), and the routes saved from it (serve.ps1 keeps them in the static folder).
 robotLink = initRobotLink({ scene, toScene, routeToField, pose, odo, auto, ROBOT, FIELD, say, store, toggleRoute,
   startFree: () => { resetAll(); run.active = true; showRun(); showRouteButtons(); refreshStatus(); },
   routeLabel: () => routePick?.label ?? null, score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }).total });

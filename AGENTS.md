@@ -16,8 +16,10 @@
   integration.
 - `main-skills-sim/` is a separate command-based Skills simulator and route
   editor. It is not a duplicate of `tools/auton-designer/`: they use different
-  route models and serve different workflows. Its bundled routes are legacy
-  text; routes saved by its editor use versioned JSON.
+  route models and serve different workflows. Its bundled routes and the routes
+  saved by its editor are `batman.auton` version 2 JSON in
+  `main-skills-sim/robot-copy/static/`; saves are mirrored to the repository's
+  `static/` folder when it is present. Legacy text routes are still read.
 
 ## Canonical autonomous format
 

@@ -3,13 +3,15 @@
 //   - every point the robot drives to is a dot on the tiles that can be dragged, and a click can add one;
 //   - a list of all the steps, with boxes for the selected step's numbers, and add / move / copy / delete;
 //   - Play drives the working copy; stopping a run selects the step it had reached, ready to change;
-//   - Save writes it as its own file (model-3d/routes/mine/) and adds it to the Route menu.
+//   - Save writes it as its own file (robot-copy/static/, mirrored to the repository's static/) and adds it to
+//     the Route menu.
 // Building made easier:
 //   - "+ New route" in the list of routes starts a route of your own, with clicking the field already switched on;
 //   - ready-made moves (MOVES) add a whole action at once: the Toggle, a Goal, a stack, the Loader;
 //   - dots jump onto the tile intersections and tile lines (GRID), which are drawn as white crosses;
 //   - the section comments of a route file head their stretch of the step list.
-// It never writes robot-copy/static/skills_route.txt, so the robot code only changes when it is rebuilt on purpose.
+// It never writes robot-copy/static/skills_route.txt, so the robot code's own route only changes when it is
+// rebuilt on purpose. Saved routes are JSON in the static folder, beside that file.
 import * as THREE from 'three';
 import { FIELD, GOALS, TOGGLES, LOADERS, scoringObjects } from './field-data.js';
 import { ROBOT } from './robot-config.js';
@@ -448,7 +450,8 @@ export function initRouteEditor(deps) {
     const there = ROUTES.find((r) => r.id === 'mine:' + slug);
     if (there && there.id !== ed.sourceId && !armed('save:' + slug, `There is already a saved route called "${there.label}". Press Save again to replace it.`)) return;
     const text = draftText(ed.steps, [`ROUTE "${name}"`, `Built in the simulator's route editor on ${today()}, starting from ${ed.sourceLabel}.`,
-      'Simulator only: saving this file does not change the robot code.', 'The steps are explained at the top of robot-copy/static/skills_route.txt.']);
+      'Saved in the static folder as batman.auton version 2 JSON. The robot code is not changed.',
+      'The steps are explained at the top of robot-copy/static/skills_route.txt.']);
     try {
       const r = await saveUserRoute(name, text);
       Object.assign(ed, { dirty: false, sourceId: r.id, sourceLabel: r.label }); persist();
@@ -457,8 +460,8 @@ export function initRouteEditor(deps) {
       say(`Saved as <b>${esc(name)}</b>. It is in the Route menu now` + (wrong ? `, but ${wrong} step${wrong > 1 ? 's' : ''} still need fixing.` : '.') + ' The robot code is not changed.', 8);
     } catch (err) { say('Not saved: ' + (err.message || err) + '.', 12); }
   });
-  // A name no saved route has yet: "My route", "My route 2", ...
-  function freeName() { for (let n = 1; ; n++) { const name = n === 1 ? 'My route' : `My route ${n}`; if (!ROUTES.some((r) => r.id === 'mine:' + slugOf(name))) return name; } }
+  // A name no route has yet, built-in or saved: "My route", "My route 2", ...
+  function freeName() { for (let n = 1; ; n++) { const name = n === 1 ? 'My route' : `My route ${n}`; const slug = slugOf(name); if (!ROUTES.some((r) => r.slug === slug)) return name; } }
   // A new route to build: the start pose every route here uses, the Preload held, and clicking the field switched
   // on, so the first click on the tiles is already the first point. Reached from "New route" in the list of routes
   // (Watch or Edit) and from the button at the bottom of the editor.
