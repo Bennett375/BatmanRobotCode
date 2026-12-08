@@ -249,7 +249,12 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                 return false;
             }
 
-            // Rotate parsed motion steps according to the configured quadrant.
+            // Rotate parsed motion steps according to the configured quadrant:
+            // a quarter turn counter-clockwise per quadrant, (x, y) -> (-y, x),
+            // the same turn as the start poses in field_config.hpp. The parser
+            // hands headings over in the PATH.JERRYIO convention, clockwise from
+            // +Y (pose_heading_from_path converts them later), so a
+            // counter-clockwise quarter turn takes 90 degrees OFF them.
             if (parsed.is_versioned_json) {
                 int rotations = (quadrant - 1) % 4;
                 if (rotations < 0) rotations += 4;
@@ -263,7 +268,7 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                         const double next_y = x;
                         x = next_x;
                         y = next_y;
-                        heading += 90.0;
+                        heading -= 90.0;
                     }
                     step.point.x = x;
                     step.point.y = y;
@@ -282,7 +287,7 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                         const double next_y = x;
                         x = next_x;
                         y = next_y;
-                        heading += 90.0;
+                        heading -= 90.0;
                     }
                     point.x = x;
                     point.y = y;
