@@ -20,6 +20,12 @@ using namespace hardware;
 
 namespace localization {
 
+/**
+ * @brief Pose in field coordinates.
+ *
+ * The heading is counterclockwise from +X, in radians, normalized to
+ * [0, 2*pi) per the project-wide angle convention.
+ */
 struct Pose : public math::MathObj<Pose> {
     math::Point position;
     math::angle<> heading;
@@ -118,7 +124,7 @@ struct OdometryConfig {
     math::fieldunit<> wheel_radius = 1.375;
     /** Distance between the left and right wheel contact patches. */
     math::fieldunit<> wheel_base = 10.5;
-    /** Heading assigned to the starting pose. */
+    /** Heading assigned to the starting pose, normalized to [0, 2*pi). */
     math::angle<> start_heading = 0.0;
 
     /** Encoder distance noise, as a fraction of distance traveled. */

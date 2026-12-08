@@ -50,10 +50,14 @@ double InertialSensor::heading(AngleUnit unit) {
   // PROS reports the raw heading clockwise-positive when the sensor is
   // mounted right side up, and counterclockwise-positive when it is mounted
   // upside down. Negate the upright reading so both mountings report the
-  // same counterclockwise-positive heading.
-  const double degrees =
-      mounting_ == InertialMounting::UPRIGHT ? -heading_degrees
-                                             : heading_degrees;
+  // same counterclockwise-positive heading, then wrap it into [0, 360) so
+  // the sensor matches the project's heading convention.
+  const double degrees = math::normalize_angle(
+                             math::angle<AngleUnit::DEGREES>(
+                                 mounting_ == InertialMounting::UPRIGHT
+                                     ? -heading_degrees
+                                     : heading_degrees))
+                             .get_value();
   if (unit == AngleUnit::DEGREES) {
     return degrees;
   }

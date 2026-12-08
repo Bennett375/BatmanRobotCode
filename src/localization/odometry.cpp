@@ -92,11 +92,7 @@ double wrap_to_two_pi(double angle) {
         return 0.0;
     }
 
-    angle = std::fmod(angle, math::TAU);
-    if (angle < 0.0) {
-        angle += math::TAU;
-    }
-    return angle;
+    return math::normalize_angle(math::angle<>(angle)).get_value();
 }
 
 bool finite_vector(const Vector& vector) {
@@ -188,7 +184,7 @@ Odometry::Odometry(MotorGroup& left_motors_, MotorGroup& right_motors_,
       mode_(mode),
       config_(config),
       initial_pos_(start_pos),
-      initial_heading_(config.start_heading),
+      initial_heading_(math::normalize_angle(config.start_heading)),
       curr_pose_(),
       kalman_(),
       gmm_(gmm_options(config)),
@@ -1129,7 +1125,11 @@ void Odometry::publish_snapshot() {
 
 void Odometry::reset_pose_locked(const Pose& new_pose) {
     curr_pose_ = new_pose;
-    imu_heading_continuous_ = new_pose.heading;
+    // Keep the stored heading in the project's [0, 2*pi) range. The filter
+    // state is continuous internally, but every heading that leaves this
+    // class is normalized.
+    curr_pose_.heading = math::normalize_angle(curr_pose_.heading);
+    imu_heading_continuous_ = curr_pose_.heading;
     initialize_filters();
 }
 
