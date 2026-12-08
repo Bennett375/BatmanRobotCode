@@ -12,6 +12,7 @@
 #include "robot/diddler.hpp"
 #include "robot/intake.hpp"
 #include "robot/lift.hpp"
+#include "robot/sim_link.hpp"
 #include "utils/timer.hpp"
 #include "autonomous/auton_queue.hpp"
 #include "gui/log.hpp"
@@ -630,6 +631,8 @@ void initialize() {
     operator_controller =
         new controller::Controller(*master, *drivetrain, deadzone);
     robot::bind_active_robot_controls(*operator_controller, operator_controls);
+    // The robot's state for Main Skills Sim (include/robot/sim_link.hpp).
+    sim_link::start(*drivetrain, *master, "team");
 
     const pros::task_t odometry_task_handle = pros::Task::create(
         []() { odometry_task(nullptr); }, "Odometry");
