@@ -24,9 +24,15 @@
 #include "lemlib/api.hpp"
 #include "lemlib/pid.hpp"
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -35,7 +41,7 @@
 
 ASSET(routine_jerry_io_txt);
 ASSET(test_path_txt);
-ASSET(override_game_auton_json);
+ASSET(skills_route_22_auton_json);
 ASSET(override_skills_auton_json);
 ASSET(current_full_points_auton_txt);
 ASSET(current_skills_auton_txt);
@@ -286,6 +292,437 @@ void register_designer_actions() {
         });
 }
 
+// ---------- command handlers for the simulator's route dialect ----------
+// A batman.auton v2 routine may carry `command` steps instead of poses, and
+// the simulator writes route 22 that way (static/skills-route-22.auton.json).
+// The V5 queue refuses a routine whose command has no handler here, so every
+// name route 22 uses is registered below. The dialect is documented at the top
+// of main-skills-sim/robot-copy/static/skills_route.txt.
+#if ACTIVE_ROBOT == 1
+namespace route_command {
+
+using Args = std::vector<std::string>;
+
+// Route 22's settings.speed, used when a step does not name a speed.
+constexpr double kDefaultSpeed = 60.0;
+constexpr double kDriveTolerance = 0.3;    // inches
+constexpr double kTurnTolerance = math::PI / 90.0;
+constexpr double kGotoTolerance = 0.5;     // inches
+constexpr int kDefaultTimeout = 10000;     // milliseconds
+constexpr double kSeatBehind = 8.45;       // inches from the Goal axis to the centre
+constexpr double kLoadCurrentMilliamps = 2500.0;
+constexpr double kWallLimit = 3.0;         // inches
+constexpr std::uint32_t kStallWindow = 80; // milliseconds
+
+bool number(const Args& args, std::size_t index, double& value) {
+    if (index >= args.size()) return false;
+    const std::string& text = args[index];
+    if (text.empty()) return false;
+    char* end = nullptr;
+    errno = 0;
+    const double parsed = std::strtod(text.c_str(), &end);
+    if (end == text.c_str() || *end != '\0' || errno == ERANGE ||
+        !std::isfinite(parsed)) {
+        return false;
+    }
+    value = parsed;
+    return true;
+}
+
+double number_or(const Args& args, std::size_t index, double fallback) {
+    double value = 0.0;
+    return number(args, index, value) ? value : fallback;
+}
+
+bool has(const Args& args, const char* word) {
+    return std::find(args.begin(), args.end(), word) != args.end();
+}
+
+math::angle<> heading_degrees(double degrees) {
+    return math::normalize_angle(
+        math::angle<math::AngleUnits::DEGREES>(degrees));
+}
+
+struct MoveArgs {
+    double speed = kDefaultSpeed;
+    double tolerance = kGotoTolerance;
+    int timeout = kDefaultTimeout;
+    bool backwards = false;
+};
+
+// Shared reader for `drive`, `turn`, `goto` and `onto`:
+// [back] [SPEED] [within IN] [for MS]. Words such as left/right are ignored.
+MoveArgs move_args(const Args& args, std::size_t first, double tolerance) {
+    MoveArgs move;
+    move.tolerance = tolerance;
+    for (std::size_t i = first; i < args.size(); ++i) {
+        const std::string& word = args[i];
+        if (word == "back") {
+            move.backwards = true;
+        } else if (word == "within") {
+            ++i;
+            move.tolerance = number_or(args, i, move.tolerance);
+        } else if (word == "for") {
+            ++i;
+            move.timeout = static_cast<int>(
+                number_or(args, i, static_cast<double>(move.timeout)));
+        } else {
+            double value = 0.0;
+            if (number(args, i, value)) move.speed = value;
+        }
+    }
+    move.speed = math::clamp(move.speed, 0.0, 127.0);
+    if (move.timeout <= 0) move.timeout = kDefaultTimeout;
+    if (move.tolerance < 0.0) move.tolerance = 0.0;
+    return move;
+}
+
+std::atomic<int> claw_moves{0};
+std::atomic<int> lift_moves{0};
+
+void run_in_background(const char* name, std::function<void()> move,
+                       std::atomic<int>& active) {
+    active.fetch_add(1);
+    const pros::task_t task = pros::Task::create(
+        [move, &active]() {
+            move();
+            active.fetch_sub(1);
+        },
+        name);
+    if (task == nullptr) {
+        active.fetch_sub(1);
+        debug::log::error(std::string("Failed to start the ") + name +
+                          " task.");
+    }
+}
+
+void wait_for(std::atomic<int>& active) {
+    while (active.load() > 0) pros::delay(10);
+}
+
+// start X Y HEADING: reset the odometry to the route's start pose.
+void start(const Args& args) {
+    if (odometry == nullptr) return;
+    const double x = number_or(args, 0, 0.0);
+    const double y = number_or(args, 1, 0.0);
+    const double heading = number_or(args, 2, 0.0);
+    odometry->reset_pose(math::fieldunit<>(x), math::fieldunit<>(y),
+                         heading_degrees(heading));
+    char message[debug::log::MAX_TEXT + 1];
+    std::snprintf(message, sizeof(message),
+                  "route start: x=%.2f y=%.2f heading=%.1f deg", x, y,
+                  heading);
+    debug::log::print(message);
+}
+
+// drive INCHES [SPEED] [for MS]
+void drive(const Args& args) {
+    if (drivetrain == nullptr) return;
+    const MoveArgs move = move_args(args, 1, kDriveTolerance);
+    drivetrain->lemlib_drive_fwd(math::fieldunit<>(number_or(args, 0, 0.0)),
+                                 drive::DrivePower(move.speed),
+                                 math::fieldunit<>(kDriveTolerance),
+                                 move.timeout);
+}
+
+// turn HEADING [left|right] [SPEED] [for MS]
+void turn(const Args& args) {
+    if (drivetrain == nullptr) return;
+    const MoveArgs move = move_args(args, 1, kTurnTolerance);
+    drivetrain->lemlib_turn_to_heading(
+        heading_degrees(number_or(args, 0, 0.0)), drive::DrivePower(move.speed),
+        math::angle<>(kTurnTolerance), move.timeout);
+}
+
+// goto X Y [back] [SPEED] [within IN] [for MS]
+void goto_point(const Args& args) {
+    if (drivetrain == nullptr) return;
+    const MoveArgs move = move_args(args, 2, kGotoTolerance);
+    drivetrain->lemlib_drive_to_pt(
+        math::Point(math::fieldunit<>(number_or(args, 0, 0.0)),
+                    math::fieldunit<>(number_or(args, 1, 0.0))),
+        drive::DrivePower(move.speed), math::fieldunit<>(move.tolerance),
+        move.timeout, move.backwards);
+}
+
+// onto MAX_IN [SPEED] [for MS]: reverse until something stops the robot.
+void onto(const Args& args) {
+    if (drivetrain == nullptr || odometry == nullptr) return;
+    const MoveArgs move = move_args(args, 1, 0.0);
+    const double max_inches = std::max(0.0, number_or(args, 0, 8.0));
+    const math::Point begin = odometry->position();
+    const std::uint32_t start_ms = pros::millis();
+    std::uint32_t progress_ms = start_ms;
+    double travelled = 0.0;
+    double last_travelled = -1.0;
+    while (pros::millis() - start_ms <
+           static_cast<std::uint32_t>(move.timeout)) {
+        travelled = begin.distance_to(odometry->position()).get_value();
+        if (travelled >= max_inches) break;
+        if (travelled > last_travelled + 0.02) {
+            last_travelled = travelled;
+            progress_ms = pros::millis();
+        } else if (pros::millis() - progress_ms > kStallWindow) {
+            break;
+        }
+        drivetrain->drive_tank(drive::DrivePower(-move.speed), drive::DrivePower(0.0),
+                               0.01);
+        pros::delay(10);
+    }
+    drivetrain->stop(pros::E_MOTOR_BRAKE_HOLD);
+}
+
+// square HEADING: the bumpers are square to a wall, so only the heading is set.
+void square(const Args& args) {
+    if (odometry == nullptr) return;
+    odometry->reset_heading(heading_degrees(number_or(args, 0, 0.0)));
+}
+
+// seat GX GY [BEHIND]: the robot backed onto the Goal at GX GY.
+void seat(const Args& args) {
+    if (odometry == nullptr) return;
+    const double goal_x = number_or(args, 0, 0.0);
+    const double goal_y = number_or(args, 1, 0.0);
+    const double behind = number_or(args, 2, kSeatBehind);
+    const double heading = odometry->heading().get_value();
+    odometry->reset_pos(
+        math::fieldunit<>(goal_x + behind * std::cos(heading)),
+        math::fieldunit<>(goal_y + behind * std::sin(heading)));
+}
+
+// wall SIDE [LIMIT] [log]
+void wall(const Args& args) {
+    if (odometry == nullptr || args.empty()) return;
+    const localization::DistanceSensor* sensor = nullptr;
+    double mount = 0.0;
+    if (args[0] == "front") {
+        sensor = &distance_sensor_y_forward;
+        mount = 0.0;
+    } else if (args[0] == "back") {
+        sensor = &distance_sensor_y_backward;
+        mount = math::PI;
+    } else if (args[0] == "left") {
+        sensor = &distance_sensor_x_left;
+        mount = math::PI / 2.0;
+    } else if (args[0] == "right") {
+        sensor = &distance_sensor_x_right;
+        mount = 3.0 * math::PI / 2.0;
+    } else {
+        debug::log::warn("wall: unknown side " + args[0]);
+        return;
+    }
+    double limit = kWallLimit;
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        double value = 0.0;
+        if (number(args, i, value)) {
+            limit = std::fabs(value);
+            break;
+        }
+    }
+    const double millimetres = sensor->get_distance();
+    if (!std::isfinite(millimetres)) {
+        debug::log::warn("wall " + args[0] + ": no distance reading");
+        return;
+    }
+    const double direction = odometry->heading().get_value() + mount;
+    const double cosine = std::cos(direction);
+    const double sine = std::sin(direction);
+    const double reach = millimetres / 25.4;
+    const math::Point position = odometry->position();
+    const bool along_x = std::fabs(cosine) >= std::fabs(sine);
+    const double wall_coordinate =
+        along_x
+            ? (cosine > 0.0 ? 1.0 : -1.0) *
+                  localization::field_length.get_value() / 2.0
+            : (sine > 0.0 ? 1.0 : -1.0) *
+                  localization::field_width.get_value() / 2.0;
+    const double measured =
+        wall_coordinate -
+        reach * std::fabs(along_x ? cosine : sine);
+    const double correction =
+        measured -
+        (along_x ? position.x.get_value() : position.y.get_value());
+    char message[debug::log::MAX_TEXT + 1];
+    std::snprintf(message, sizeof(message),
+                  "wall %s: %.2f in, x=%.2f y=%.2f, correction %.2f in%s",
+                  args[0].c_str(), reach, position.x.get_value(),
+                  position.y.get_value(), correction,
+                  has(args, "log") ? " (log only)" : "");
+    debug::log::print(message);
+    if (std::fabs(correction) > limit) {
+        debug::log::warn("wall correction ignored: larger than the limit");
+        return;
+    }
+    if (has(args, "log")) return;
+    if (along_x) {
+        odometry->reset_pos(
+            math::fieldunit<>(position.x.get_value() + correction),
+            position.y);
+    } else {
+        odometry->reset_pos(
+            position.x,
+            math::fieldunit<>(position.y.get_value() + correction));
+    }
+}
+
+// wait_load MAX [MIN]: wait for the load to reach the intake.
+void wait_load(const Args& args) {
+    const double max_ms =
+        math::clamp(number_or(args, 0, 3600.0), 0.0, 15000.0);
+    const double min_ms =
+        math::clamp(number_or(args, 1, 0.0), 0.0, max_ms);
+    const std::uint32_t start_ms = pros::millis();
+    pros::delay(static_cast<std::uint32_t>(min_ms));
+    while (pros::millis() - start_ms <
+           static_cast<std::uint32_t>(max_ms)) {
+        // A disconnected motor reports PROS_ERR, so ignore implausible
+        // readings instead of treating them as a load.
+        double current = 0.0;
+        for (const double reading :
+             {intake.current_draw(), roller.roller_current()}) {
+            if (reading >= 0.0 && reading < 20000.0) {
+                current = std::max(current, reading);
+            }
+        }
+        if (current >= kLoadCurrentMilliamps) return;
+        pros::delay(10);
+    }
+}
+
+// intake in|out|stop
+void intake_move(const Args& args) {
+    if (args.empty()) return;
+    if (args[0] == "in") intake.in();
+    else if (args[0] == "out") intake.out();
+    else if (args[0] == "stop") intake.stop();
+}
+
+// toggle [QUARTERS]
+void toggle(const Args& args) {
+    const int quarters = static_cast<int>(number_or(args, 0, 1.0));
+    intake.toggle(quarters);
+}
+
+// rollers in|out|stop|hold SPEED|release|out_for SPEED MS
+void rollers(const Args& args) {
+    if (args.empty()) return;
+    if (args[0] == "in") roller.intake(100.0);
+    else if (args[0] == "out") roller.outtake(100.0);
+    else if (args[0] == "stop") roller.stopr();
+    else if (args[0] == "hold") {
+        roller.start_persistent_intake(number_or(args, 1, 30.0));
+    } else if (args[0] == "release") {
+        roller.stop_persistent_intake();
+    } else if (args[0] == "out_for") {
+        roller.outtake_for(
+            number_or(args, 1, 127.0),
+            static_cast<std::uint32_t>(number_or(args, 2, 100.0)));
+    }
+}
+
+// claw DEGREES [nowait] | wait | up
+void claw(const Args& args) {
+    if (args.empty()) return;
+    if (args[0] == "wait") {
+        wait_for(claw_moves);
+        return;
+    }
+    if (args[0] == "up") {
+        run_in_background("claw raise", [] { roller.up(127.0); },
+                          claw_moves);
+        return;
+    }
+    double angle = 0.0;
+    if (!number(args, 0, angle)) return;
+    if (has(args, "nowait")) {
+        run_in_background("claw move",
+                          [angle] { roller.spin_to(127.0, angle); },
+                          claw_moves);
+    } else {
+        wait_for(claw_moves);
+        roller.spin_to(127.0, angle);
+    }
+}
+
+// lift POSITION [nowait] | wait
+void lift_move(const Args& args) {
+    if (args.empty()) return;
+    if (args[0] == "wait") {
+        wait_for(lift_moves);
+        return;
+    }
+    double position = 0.0;
+    if (!number(args, 0, position)) return;
+    const std::function<void()> move = [position] {
+        if (position >= lift.pos()) {
+            lift.up_to(position);
+        } else {
+            lift.down_to(position);
+        }
+    };
+    if (has(args, "nowait")) {
+        run_in_background("lift move", move, lift_moves);
+    } else {
+        wait_for(lift_moves);
+        move();
+    }
+}
+
+// load pin|cup|both: an instruction for the drive team, not the robot.
+void load(const Args&) {}
+
+// wait MS
+void wait(const Args& args) {
+    pros::delay(static_cast<std::uint32_t>(
+        math::clamp(number_or(args, 0, 0.0), 0.0, 15000.0)));
+}
+
+}  // namespace route_command
+
+void register_route_commands() {
+    auton::AutonRoutine::register_command_action("start",
+                                                 route_command::start);
+    auton::AutonRoutine::register_command_action("drive",
+                                                 route_command::drive);
+    auton::AutonRoutine::register_command_action("turn",
+                                                 route_command::turn);
+    auton::AutonRoutine::register_command_action("goto",
+                                                 route_command::goto_point);
+    auton::AutonRoutine::register_command_action("onto",
+                                                 route_command::onto);
+    auton::AutonRoutine::register_command_action("square",
+                                                 route_command::square);
+    auton::AutonRoutine::register_command_action("seat",
+                                                 route_command::seat);
+    auton::AutonRoutine::register_command_action("wall",
+                                                 route_command::wall);
+    auton::AutonRoutine::register_command_action("wait_load",
+                                                 route_command::wait_load);
+    auton::AutonRoutine::register_command_action("intake",
+                                                 route_command::intake_move);
+    auton::AutonRoutine::register_command_action("toggle",
+                                                 route_command::toggle);
+    auton::AutonRoutine::register_command_action("rollers",
+                                                 route_command::rollers);
+    auton::AutonRoutine::register_command_action("claw",
+                                                 route_command::claw);
+    auton::AutonRoutine::register_command_action("lift",
+                                                 route_command::lift_move);
+    auton::AutonRoutine::register_command_action("load",
+                                                 route_command::load);
+    auton::AutonRoutine::register_command_action("wait",
+                                                 route_command::wait);
+}
+#else
+// Route 22 is written for robot one's intake, roller claw and lift. Robot two
+// keeps its own routines; the commands are not registered, so a routine that
+// uses them is reported as invalid instead of running with the wrong hardware.
+void register_route_commands() {
+    debug::log::warn(
+        "Route 22 command handlers are only implemented for robot one.");
+}
+#endif
+
 
 void odometry_task(void*) {
     while (true) {
@@ -373,6 +810,7 @@ void initialize() {
     drivetrain = new drive::Drivetrain(*odometry, left_motors, right_motors,
                                        *lemlib_chassis);
     register_designer_actions();
+    register_route_commands();
     
     
 #if !DISTANCE_SENSOR_CALIBRATION_MODE
@@ -593,8 +1031,8 @@ void initialize() {
             routine = auton::AutonRoutine::from_path_text(
                 std::string(
                     reinterpret_cast<const char*>(
-                        override_game_auton_json.buf),
-                    override_game_auton_json.size));
+                        skills_route_22_auton_json.buf),
+                    skills_route_22_auton_json.size));
             break;
         case 6:
             routine = auton::AutonRoutine::from_path_text(

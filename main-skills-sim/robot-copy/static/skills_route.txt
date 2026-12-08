@@ -1,9 +1,11 @@
 # Skills route for VEX team 47874R, Robot One, on the V5 Override field. This is route 22.
 #
-# This file is the Skills run written as text, one step per line. It is used twice:
-#   - the robot: `own_skills_routine` in src/main.cpp (routine 6) is these steps as C++, one robot action
-#     per step. Routine 5 reads this file itself (src/autonomous/skills_route.cpp)
-#   - the simulator: plays this file as "Route 22 (robot code)"
+# This file is the Skills run written as text, one step per line. Its canonical copy is
+# skills-route-22.auton.json, which is what the robot and the simulator run:
+#   - the robot: routine 5 in src/main.cpp loads static/skills-route-22.auton.json and runs its command
+#     steps through the handlers in register_route_commands() (src/main.cpp)
+#   - the simulator: plays skills-route-22.auton.json as "Route 22 (robot code)"
+# This text file is kept as the readable description of the run.
 #
 # In the simulator it scores 88 points in about 57.0 s. IT IS NOT TUNED ON THE REAL ROBOT: every number
 # below was tuned in the simulator. Expect to re-tune distances and lift heights on the real field, one

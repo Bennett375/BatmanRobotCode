@@ -15,8 +15,20 @@ class Intake {
   /** Run the intake outward at the requested motor command. */
   void out(double speed = 127.0);
 
-  /** Use the intake to spin the toggle one full rotation.*/
+  /** Use the intake to spin the toggle one quarter-turn. */
   void toggle();
+
+  /**
+   * Spin the flippers by a number of quarter-turns in one move.
+   *
+   * The route dialect writes `toggle 4` for one full turn; the robot turns
+   * the flippers a quarter-turn per step, so four steps make the full turn.
+   * A value below one is treated as one.
+   */
+  void toggle(int quarters);
+
+  /** Current draw of the intake motor in milliamps. */
+  double current_draw() const;
 
   /** Stop the intake. */
   void stop();

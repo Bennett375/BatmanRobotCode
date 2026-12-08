@@ -71,6 +71,8 @@ public:
     void intake(double speed = 100);
     /** Run the roller in reverse at the requested speed in RPM. */
     void outtake(double speed = 100);
+    /** Current draw of the roller motor in milliamps. */
+    double roller_current() const;
     /** Run the roller inward for a duration in milliseconds, then stop it. */
     void intake_for(double speed, std::uint32_t duration_ms);
     /** Run the roller outward for a duration in milliseconds, then stop it. */

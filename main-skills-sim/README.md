@@ -97,9 +97,10 @@ The Route page offers five:
 | Route 19 (wall checks on) | Route 17 with its distance-sensor checks switched on at each Loader visit |
 
 All five are JSON files in the `batman.auton` format, version 2, in `robot-copy/static/`: the same format Team
-Sim and the team's robot code use. The robot program's own copy of route 22 is still
-`robot-copy/static/skills_route.txt`, the text file the robot is built from, and the top of it explains every
-kind of step. Routes saved as text files by older versions still open.
+Sim and the team's robot code use. The robot's copy of route 22 is the same file mirrored into the repository's
+`static/` folder, and routine 5 in `src/main.cpp` loads it and runs its command steps. The older text copy,
+`robot-copy/static/skills_route.txt`, is kept as the readable description of the run. Routes saved as text
+files by older versions still open.
 
 The points and times come from the model, not from the real robot.
 
@@ -185,5 +186,5 @@ The browser version has no robot link: browsers cannot read the USB port without
 | `model-3d/vendor/` | Three.js (3D graphics) and Rapier (physics), made by others, with their licences |
 | `model-3d/routes/` | The older text routes, kept so routes saved by older versions still open |
 | `desktop-app/`, `tools/build-app.ps1` | What the app is built from |
-| `robot-copy/static/` | The routes, as `.auton.json` files, and route 22 as the text file the robot is built from |
+| `robot-copy/static/` | The routes, as `.auton.json` files, plus the readable text copy of route 22 |
 | `recordings/` | Recordings of the real robot beside the simulator (made when the first is saved) |
