@@ -255,7 +255,7 @@
         <button id="btn-mode-run" class="mode on" title="Drive the robot or run a routine">Run</button>
         <button id="btn-mode-build" class="mode" title="Build an autonomous routine on the field">Build</button>
       </div>
-      <button class="menu" data-page="p-version" id="btn-version" title="Version history">v0.60</button>
+      <button class="menu" data-page="p-version" id="btn-version" title="Version history">v0.61</button>
     </div>
     <div id="timebar"><i></i></div>
   </header>
@@ -269,6 +269,8 @@
     <svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></svg><span class="lbl">Build auton</span></button>
   <button data-page="p-route" aria-label="Route" title="Route: pick the robot routine that Run route plays">
     <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><span class="lbl">Route<small id="rail-route"></small></span></button>
+  <button data-page="p-field" aria-label="Field" title="Field: where the robot is put down on the field, and how it faces">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/><circle cx="16.5" cy="7.5" r="1.7"/></svg><span class="lbl">Field</span></button>
   <button id="btn-routine-library" aria-label="Routine library" title="Routine library: browse, open, or run a saved simulator routine">
     <svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM8 4h4v16H8z"/><path d="M13.5 5.2l3.8-1 4.1 15-3.8 1z"/></svg><span class="lbl">Routine library</span></button>
   <button data-page="p-controls" aria-label="Controls" title="Controls: lift, claw, scoring presets, intake, match loads">
@@ -452,6 +454,27 @@
         <button id="btn-route-open">Open routine from computer</button>
         <input id="route-file" type="file" accept=".json,.auton.json,.txt,.auton.txt" hidden>
       </div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-field">
+    <header><h3>Field setup</h3></header>
+    <div class="body">
+      <div class="note">Where the robot is put down, in the frame the robot's routines use: inches from the centre of the field, heading counter-clockwise from +X.</div>
+      <div class="build-fields" style="margin-top:10px">
+        <label class="build-field">Start X <span>inches, &minus;72 to 72</span><input id="field-x" type="number" step="0.25" min="-72" max="72"></label>
+        <label class="build-field">Start Y <span>inches, &minus;72 to 72</span><input id="field-y" type="number" step="0.25" min="-72" max="72"></label>
+        <label class="build-field" style="grid-column:1 / -1">Heading <span>degrees, 0 to 359, counter-clockwise from +X</span><input id="field-h" type="number" step="1" min="0" max="359.9"></label>
+      </div>
+      <div class="grid g2" style="margin-top:8px">
+        <button id="field-from-robot" title="Copy the pose the robot has now into the start">Use robot pose</button>
+        <button id="field-default" title="Back to the default start on the +X wall">Default start</button>
+      </div>
+      <div class="sub">Quarter turns</div>
+      <div class="grid g2" id="field-presets"></div>
+      <label class="build-check"><input id="field-use-routes" type="checkbox"> Routes start here</label>
+      <div class="note" id="field-note"></div>
+      <div class="note">The quarter turns are the same pose against each wall, a quarter turn apart about the field centre, which is how the robot's quadrant start poses relate. Placement resets the field, so keep the robot clear of the Goals and Toggles. The choice is kept in this browser.</div>
     </div>
   </section>
 

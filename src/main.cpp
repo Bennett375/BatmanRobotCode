@@ -42,7 +42,7 @@ ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
 
 
-inline constexpr int robot_one_routine_number = 1;
+inline constexpr int robot_one_routine_number = 5;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -101,7 +101,8 @@ inline constexpr bool use_distance_sensors = false;
 inline localization::DistanceSensor distance_sensor_x_left(
     use_distance_sensors ? 13 : 0, math::Point(0.0, 0.0), math::PI / 2.0);
 inline localization::DistanceSensor distance_sensor_x_right(
-    use_distance_sensors ? 19 : 0, math::Point(0.0, 0.0), -math::PI / 2.0);
+    use_distance_sensors ? 19 : 0, math::Point(0.0, 0.0),
+    3.0 * math::PI / 2.0);
 inline localization::DistanceSensor distance_sensor_y_forward(
     use_distance_sensors ? 18 : 0, math::Point(7.878, 0.0), 0.0);
 inline localization::DistanceSensor distance_sensor_y_backward(

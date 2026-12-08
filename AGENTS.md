@@ -7,6 +7,11 @@
 - `static/` contains routines embedded into the robot at build time.
   `src/main.cpp` selects `override-game.auton.json` for routine 5 and
   `override-skills.auton.json` for routine 6.
+- The planner routine library saves robot-ready routines into `static/` through
+  the studio server (browser `serve.py`, desktop app server) and scrubs a
+  routine's file from `static/` when the library entry is deleted; the robot
+  embeds whatever `static/` file its routine number selects. A saved routine is
+  therefore the file the robot runs after a plain rebuild.
 - `tools/auton-designer/` is the point-based planner and its desktop/MCP
   integration.
 - `main-skills-sim/` is a separate command-based Skills simulator and route
@@ -44,6 +49,25 @@ parser/queue consistent when changing this format. Legacy PATH.JERRYIO and
 unrelated change. Main Skills command routes are simulator-specific unless
 their commands have handlers in the V5 runtime.
 
+The canonical format carries no start pose. The robot always seeds odometry from
+`include/localization/field_config.hpp`, while the designer's Field page start is
+a simulator-only setting kept in the browser (`field:start`). A routine that
+looks right in the designer can therefore start elsewhere on the robot; check
+the two placements when comparing them.
+
+## Angle convention
+
+Every heading the robot code stores, exports, or publishes is counter-clockwise
+and normalized to `[0, 2*pi)` radians (`[0, 360)` degrees at degree
+boundaries): `field_config` start headings, `localization::Pose`,
+`Odometry::heading()`, IMU readings, parser output, and queue targets. Wrap with
+`math::normalize_angle()` instead of hand-written `fmod` blocks, and express
+constants in range (`3.0 * math::PI / 2.0`, never `-math::PI / 2.0`).
+
+Only signed *differences* stay in `[-pi, pi)`, because they answer which way and
+how far to turn; `math::angle_error()` is the API for those. Filter state may be
+continuous internally, but normalize before it leaves the class.
+
 ## MCP server
 
 The VS Code MCP server name/handle is `batman-auton-planner`, configured in
@@ -58,9 +82,14 @@ Exports return `.auton.json` content; they do not write routine files outside
 the planner's local library. Simulation/status data is local and does not
 control a physical robot.
 
+The planner library itself saves and scrubs the robot's `static/` folder:
+saving a routine writes its robot-ready `.auton.json` (mode-based file name) into
+`static/`, and deleting a routine removes that file from `static/`.
+
 ## Validation
 
-- Planner format tests: `node --test tools\auton-designer\route-format.test.mjs`
+- Planner format and field-setup tests:
+  `node --test tools\auton-designer\route-format.test.mjs tools\auton-designer\field-setup.test.mjs`
 - Install planner dependencies from `tools/auton-designer/` with `npm install`
   when needed for the desktop/MCP app.
 - Build robot firmware with `pros make` in the repository root when the PROS

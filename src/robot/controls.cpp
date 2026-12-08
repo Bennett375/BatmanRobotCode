@@ -34,7 +34,7 @@ const double kClawSpeed = 50.0;
 const double kRollerUpPosition = 117.5;
 
 /** Drop from the raised position that engages the top of a standing pin. */
-const double kRollerEngageHeight = 112.5;
+const double kRollerEngageHeight = 120;
 
 const double kRollerGripPosition = 62.5;
 

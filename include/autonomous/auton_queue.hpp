@@ -253,7 +253,8 @@ struct AutonStep {
  * Construction parses the routine's path file, when one is supplied. JSON v2
  * steps preserve pose/action/command order. Each supported pose becomes a
  * DriveToPoseCall using localization::Pose's counterclockwise-from-+X heading
- * convention; legacy PATH.JERRYIO headings are converted during parsing.
+ * convention, in radians normalized to [0, 2*pi); legacy PATH.JERRYIO headings
+ * are converted during parsing.
  * Callables can be inserted at path positions or appended after the path.
  *
  * All queue operations are serialized by an internal pros::Mutex, so a producer

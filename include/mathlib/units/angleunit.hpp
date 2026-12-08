@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 #include "mathlib/units/numbers.hpp"
 
 namespace math {
@@ -41,6 +43,27 @@ private:
                 : value * 180.0 / PI);
     }
 };
+
+/**
+ * @brief Wrap an angle into its canonical range: [0, 2*pi) or [0, 360).
+ *
+ * The project stores, exports, and publishes every heading in this range, so
+ * no angle a caller can observe is negative. Only signed differences, which
+ * answer "which way and how far", stay in [-pi, pi); see math::angle_error().
+ */
+template <AngleUnits unit = default_angle_unit_type>
+inline angle<unit> normalize_angle(angle<unit> value) {
+    constexpr double period = (unit == AngleUnits::RADIANS) ? TAU : 360.0;
+    double wrapped = std::fmod(value.get_value(), period);
+    if (wrapped < 0.0) {
+        wrapped += period;
+    }
+    // Turn a negative zero result into a positive zero so logs print "0".
+    if (wrapped == 0.0) {
+        wrapped = 0.0;
+    }
+    return angle<unit>(wrapped);
+}
 
 template <AngleUnits from, AngleUnits to>
 struct conversion<angle<from>, angle<to>> {

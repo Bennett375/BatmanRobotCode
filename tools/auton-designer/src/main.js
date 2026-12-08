@@ -18,8 +18,10 @@ import { loadRoute, parseRoute, routeToField, ROUTE_URL, ROUTES } from './route.
 import { exportRobotRoutine, parseRobotRoutine } from './routine-format.js';
 import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
+import { DEFAULT_START, START_PRESETS, loadStart, normalizeStart, saveStart } from './field-setup.js';
 
 const VERSIONS = [
+  { v: 'v0.61', date: '7 Dec 2026', notes: 'New Field page: the robot start is no longer fixed. Set the start x, y and heading in the frame the routines use (centred inches, heading counter-clockwise from +X), or use one of four quarter-turn placements against the walls, the way the robot\'s quadrant start poses relate. The field resets and the robot goes to the new start at once, the choice is kept in this browser, and "Routes start here" decides whether a routine\'s own start line or the Field page placement puts the robot down.' },
   { v: 'v0.60', date: '3 Dec 2026', notes: 'The menu is down the left side: a picture for each page, with its name beside it or folded away (M). Pages open beside the menu and have their own close button. The top bar keeps the score, clock, run buttons and the Run / Build switch, and a line along it fills as the time goes. In Build mode the field moves over so the page does not cover it. Fixed: the odometry is right from the moment the page opens, not only after the first reset, and it follows the robot while you drive by hand, not only during a route. Going from Build back to Run resets the field so the robot can be driven straight away.' },
   { v: 'v0.59', date: '29 Nov 2026', notes: 'Route 20 settled after more than 100 test runs: it keeps the three time-savers that proved reliable and drops three that lost a Pin about one run in four. 88 points in 53.6 s, and still 88 when every load comes a second late. A sixth load for 98 points fits on a clean run but not reliably, so it is left out. New route steps deadline and resume skip a stretch of the route when the run is behind time.' },
   { v: 'v0.58', date: '29 Nov 2026', notes: 'Route 20, in the Route menu: route 17 made quicker. Fewer stops to turn, the lift rises while the robot drives, and the lane to the second stack is one sweep. 88 points in 52.3 s, 4.5 s faster than route 17, and it still scores 88 when every load comes a full second late.' },
@@ -175,9 +177,12 @@ const robotModel = createRobotModelController(robot);
 // bumperAtToggle() depth < TOUCH, which a centre 10.15 in from the wall would just meet; 10.25 leaves 0.10 in.
 // In this pose the top end of the ramp (the red plate on the intake arm) rests on the inside face of the wall,
 // which is what SG1 f needs (user, 2026-11-23); physics.rampAngle() bends the plate up from its bottom edge there.
-// Same pose as the `start` line of the route file.
-const START = { x: 10.25, y: 70.205, heading: Math.PI };
-const pose = { ...START };  // drawing-frame inches, heading CCW from +x
+// Same pose as the `start` line of the route file, and the default start in src/field-setup.js; the Field page can
+// put the robot anywhere else on the field.
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const fieldStart = loadStart(store);            // routine frame: centred field inches, heading CCW from +X in degrees
+const startPose = () => routeToField(fieldStart.x, fieldStart.y, fieldStart.headingDeg);   // -> drawing frame
+const pose = { ...startPose() };                // drawing-frame inches, heading CCW from +x
 
 function applyPose() {
   const p = toScene(pose.x, pose.y, 0);
@@ -208,7 +213,6 @@ const limits = new THREE.Group(); limits.visible = false; scene.add(limits);
 
 // ---------- panels: minimise buttons, version list ----------
 let settings = null;      // the Settings page (settings.js), set up once the renderer and the page exist
-const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 // Each button on the side menu opens one page beside it. Only one page is open at a time; the same button again,
 // the page's own close button, or Esc closes it. A closed page carries the class `min` (the score and measurement
 // tables are only filled in while shown). Nothing else closes a page, so it stays open while driving.
@@ -861,8 +865,7 @@ function resetAll() {
   Object.assign(flip, { angle: 0, job: 0, driving: null }); robot.setFlipper(0);      // flippers parked upright
   stopRoute(); trailReset();
   build.resetActivity();
-  Object.assign(pose, START); applyPose(); physics?.resetRobot(START.x, START.y, START.heading);
-  odoReset(pose);                                                    // the odometry starts where the robot is put down
+  placeRobotAtStart();                                               // the odometry starts where the robot is put down
   stick.forward = stick.turn = 0; preset.goal = null; preset.nudge = 0; grab.primed = false; grab.t = 0; latch.fromScore = false; setRollers(0); setMech(0, 0); resetLoads(); arms.forEach((a) => { a.armed = true; });
   givePreload();
   run.active = false; run.over = false; run.t = 60; showRun();
@@ -888,6 +891,78 @@ $('btn-run').addEventListener('click', () => {
   showRun(); showRouteButtons(); refreshStatus();
 });
 $('btn-reset').addEventListener('click', resetAll);
+
+// ---------- Field page: where the robot is put down ----------
+// Values are in the routine frame (centred inches, heading counter-clockwise from +X in degrees), the frame a
+// .auton.json pose uses, so a routine's first waypoint can be typed straight in. A change resets the field and puts
+// the robot there, unless a run is going, and is kept in the browser for next time.
+const fieldInputs = ['field-x', 'field-y', 'field-h'].map((id) => $(id));
+function startFromRobot() {
+  return {
+    x: FIELD.centre - pose.x,
+    y: FIELD.centre - pose.y,
+    headingDeg: (pose.heading - Math.PI) * 180 / Math.PI,
+  };
+}
+const fieldNumber = (input, fallback) => {
+  const value = Number(input.value);
+  return input.value.trim() !== '' && Number.isFinite(value) ? value : fallback;
+};
+function showFieldStart() {
+  const [x, y, h] = fieldInputs;
+  if (document.activeElement !== x) x.value = fieldStart.x.toFixed(2);
+  if (document.activeElement !== y) y.value = fieldStart.y.toFixed(2);
+  if (document.activeElement !== h) h.value = fieldStart.headingDeg.toFixed(1);
+  $('field-use-routes').checked = fieldStart.useForRoutes;
+  $('field-note').textContent = `Robot goes down at x ${fieldStart.x.toFixed(2)} in, y ${fieldStart.y.toFixed(2)} in, `
+    + `heading ${fieldStart.headingDeg.toFixed(1)}\u00b0. `
+    + (fieldStart.useForRoutes ? 'Route start lines are replaced by this placement.'
+      : 'Route start lines place the robot themselves.');
+}
+function placeRobotAtStart() {
+  const s = startPose();
+  Object.assign(pose, s);
+  applyPose();
+  physics?.resetRobot(s.x, s.y, s.heading);
+  odoReset(pose);
+  showFieldStart();
+}
+function setFieldStart(next, { move = true } = {}) {
+  Object.assign(fieldStart, saveStart(store, { ...fieldStart, ...next }));
+  showFieldStart();
+  if (!move) return;
+  // Moving the robot is a fresh setup: the run and the scoring objects start again, so a dropped object cannot be
+  // left where the robot now goes. Keep a run or a recording that is going.
+  if (auto.active || run.active || build.recording) {
+    say('Stop the run or the recording first. The new start is kept for the next reset.', 4);
+    return;
+  }
+  resetAll();
+}
+function applyFieldInputs() {
+  setFieldStart({
+    x: fieldNumber(fieldInputs[0], fieldStart.x),
+    y: fieldNumber(fieldInputs[1], fieldStart.y),
+    headingDeg: fieldNumber(fieldInputs[2], fieldStart.headingDeg),
+  });
+}
+for (const input of fieldInputs) {
+  input.addEventListener('change', applyFieldInputs);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { applyFieldInputs(); input.blur(); } });
+}
+for (const preset of START_PRESETS) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = preset.label;
+  button.title = `x ${preset.start.x.toFixed(2)} in, y ${preset.start.y.toFixed(2)} in, `
+    + `heading ${preset.start.headingDeg.toFixed(1)}\u00b0`;
+  button.addEventListener('click', () => setFieldStart(preset.start));
+  $('field-presets').append(button);
+}
+$('field-from-robot').addEventListener('click', () => setFieldStart(startFromRobot(), { move: false }));
+$('field-default').addEventListener('click', () => setFieldStart(DEFAULT_START));
+$('field-use-routes').addEventListener('change', (e) => setFieldStart({ useForRoutes: e.target.checked }, { move: false }));
+showFieldStart();
 
 // Preload (SG5, RSC2 c): one red/yellow Pin touching the robot. It starts in the claw, yellow end through the aligner
 // plate so that yellow is the visible half once Placed (ASSUMPTIONS.md A28).
@@ -1001,8 +1076,7 @@ $('btn-physics').addEventListener('click', (e) => { if (physics) { physics.enabl
 $('btn-tip').addEventListener('click', (e) => { if (physics) { physics.tipping = !physics.tipping; e.target.classList.toggle('on', physics.tipping); } });
 import('./physics.js').then(async (mod) => {
   physics = await mod.createPhysics({ field, objects, robot, pose });
-  physics.resetRobot(START.x, START.y, START.heading);
-  odoReset(pose);          // again, now that the physics says which point the robot turns about
+  placeRobotAtStart();     // again, now that the physics says which point the robot turns about
   givePreload();
   statusEl.textContent = '';
 }).catch((err) => {
@@ -1188,7 +1262,9 @@ function beginStep(step) {
   const a = step.args, n = a.map(Number), st = { t: 0 };
   switch (step.command) {
     case 'start': {
-      const p = routeToField(n[0], n[1], n[2]), real = noise.on ? { x: p.x + noise.dx, y: p.y + noise.dy, heading: p.heading + noise.dh } : p;
+      // The Field page decides where the robot is really put down. A route's own start line is used only when
+      // "Routes start here" is off, so the same routine can be played from a different placement.
+      const p = fieldStart.useForRoutes ? startPose() : routeToField(n[0], n[1], n[2]), real = noise.on ? { x: p.x + noise.dx, y: p.y + noise.dy, heading: p.heading + noise.dh } : p;
       physics.resetRobot(real.x, real.y, real.heading); Object.assign(pose, real); applyPose(); odoReset(p); st.done = true; break;
     }
     case 'drive': { const B = bel(); st.h = B.heading; st.tx = B.x + n[0] * Math.cos(B.heading); st.ty = B.y + n[0] * Math.sin(B.heading);
@@ -1593,6 +1669,31 @@ const build = (() => {
     if (state.selected === index && state.headingArrow) state.headingArrow.position.set(p.x, 0.2, p.z);
   }
   function setSelected(index) { state.selected = index; drawMarkers(); renderBuild(); }
+  // Routines saved from the library land in the robot's static folder so the robot can run
+  // them straight after a rebuild, with no download-and-copy step. The robot embeds
+  // static/override-game.auton.json (autonomous routine 5) and static/override-skills.auton.json
+  // (routine 6); the studio server serves those paths and accepts writes for the library.
+  const ROUTINE_FILE_BY_MODE = { GAME: 'override-game.auton.json', SKILLS: 'override-skills.auton.json' };
+  function staticRoutineFile(mode) {
+    const key = String(mode ?? 'GAME').toUpperCase();
+    return ROUTINE_FILE_BY_MODE[key] ?? ROUTINE_FILE_BY_MODE.GAME;
+  }
+  async function writeStaticRoutine(fileName, text) {
+    try {
+      const response = await fetch(`/static/${fileName}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: text,
+      });
+      return response.ok;
+    } catch { return false; }
+  }
+  async function deleteStaticRoutine(fileName) {
+    try {
+      const response = await fetch(`/static/${fileName}`, { method: 'DELETE' });
+      return response.ok || response.status === 404;
+    } catch { return false; }
+  }
   function loadRoutines() {
     try { const raw = store.get(STORE_KEY); if (raw) state.routines = JSON.parse(raw); } catch { state.routines = []; }
     if (!Array.isArray(state.routines)) state.routines = [];
@@ -1627,6 +1728,7 @@ const build = (() => {
     say(`Loaded routine "${escapeHtml(r.name)}" (${r.waypoints.length} waypoints).`, 4);
   }
   function deleteRoutine(id) {
+    const routine = state.routines.find((x) => x.id === id);
     state.routines = state.routines.filter((x) => x.id !== id);
     if (state.currentId === id) {
       state.currentId = null;
@@ -1637,6 +1739,8 @@ const build = (() => {
       rebuildSpline();
       drawMarkers();
     }
+    // Scrub the robot routine file this library entry orphaned from static/.
+    if (routine?.robotFile) void deleteStaticRoutine(routine.robotFile);
     saveRoutines(); renderBuild();
   }
   function newRoutine() {
@@ -1649,7 +1753,7 @@ const build = (() => {
     rebuildSpline(); drawMarkers();
     say('New routine. Click “Place spline”, then click on the field to add waypoints.', 4);
   }
-  function saveCurrent(name) {
+  async function saveCurrent(name) {
     if (!name || !name.trim()) name = currentRoutineName();
     name = name.trim();
     const now = new Date().toISOString();
@@ -1670,12 +1774,22 @@ const build = (() => {
       samples: state.samples.map((s) => ({ ...s, actions: s.actions ? { ...s.actions } : undefined })),
       created: existing ? existing.created : now,
       modified: now,
+      robotFile: existing?.robotFile ?? staticRoutineFile(state.robotMode),
     };
     state.draftName = name;
     const idx = state.routines.findIndex((x) => x.id === routine.id);
     if (idx >= 0) state.routines[idx] = routine; else state.routines.push(routine);
     state.currentId = routine.id;
     saveRoutines();
+    // The robot-ready export goes straight into static/ so the robot can run the routine
+    // after a rebuild without a download-and-copy step; the library owns that folder.
+    if (state.waypoints.length) {
+      try {
+        const text = exportRouteText();
+        const written = await writeStaticRoutine(routine.robotFile, text);
+        if (!written) say('Saved locally, but the robot routine could not be written to static/.', 6);
+      } catch (error) { say(`Robot routine write failed: ${error?.message ?? error}`, 6); }
+    }
     renderBuild();
     say(`Saved routine “${escapeHtml(name)}”.`, 4);
   }
@@ -2003,6 +2117,9 @@ const build = (() => {
         drawMarkers();
         renderBuild();
         setStatus(`Imported ${routine.name}. Robot actions are retained when you export.`);
+        // Import lands in the robot's static folder too, so a routine loaded from a file is
+        // the one the robot runs after a rebuild.
+        void writeStaticRoutine(staticRoutineFile(routine.mode), String(reader.result).replace(/^\uFEFF/, ''));
       } catch (error) {
         setStatus(`Import failed: ${error.message}`);
       }
@@ -2317,8 +2434,8 @@ const build = (() => {
     };
     b('build-delete-selected', () => { if (state.selected !== null) { deleteWaypoint(state.selected); setSelected(null); } });
     b('build-select-none', () => { setSelected(null); });
-    b('build-new', async () => { const name = await promptRoutineName('Untitled'); if (name !== null) { state.draftName = name; newRoutine(); saveCurrent(name); } else { newRoutine(); saveCurrent('Untitled'); } });
-    b('build-save', async () => { const name = await promptRoutineName(currentRoutineName()); if (name !== null) saveCurrent(name); });
+    b('build-new', async () => { const name = await promptRoutineName('Untitled'); if (name !== null) { state.draftName = name; newRoutine(); await saveCurrent(name); } else { newRoutine(); await saveCurrent('Untitled'); } });
+    b('build-save', async () => { const name = await promptRoutineName(currentRoutineName()); if (name !== null) await saveCurrent(name); });
     b('rename-routine-save', handleRenameSave);
     b('rename-routine-cancel', handleRenameCancel);
     b('rename-routine-close', handleRenameCancel);
@@ -2409,7 +2526,7 @@ const build = (() => {
   function listAutonRoutines() {
     return state.routines.map((routine) => describeAutonRoutine(routine));
   }
-  function createAutonRoutine(input) {
+  async function createAutonRoutine(input) {
     assertRoutineEditable();
     const name = input.name.trim();
     if (!name) throw new Error('Routine name must not be empty.');
@@ -2437,10 +2554,10 @@ const build = (() => {
     state.samples = [];
     rebuildSpline();
     drawMarkers();
-    saveCurrent(name);
+    await saveCurrent(name);
     return getAutonRoutine(state.currentId);
   }
-  function editAutonRoutine(id, patch) {
+  async function editAutonRoutine(id, patch) {
     assertRoutineEditable();
     const existing = state.routines.find((item) => item.id === id);
     if (!existing) throw new Error(`Routine not found: ${id}`);
@@ -2478,7 +2595,7 @@ const build = (() => {
     state.selected = null;
     rebuildSpline();
     drawMarkers();
-    saveCurrent(name);
+    await saveCurrent(name);
     return getAutonRoutine(id);
   }
   function exportAutonRoutine(id) {

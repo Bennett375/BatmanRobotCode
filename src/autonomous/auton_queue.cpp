@@ -107,12 +107,9 @@ class ScopedLock {
 // poses use radians counterclockwise from +X (east), so north is pi/2.
 math::angle<> pose_heading_from_path(
     math::angle<math::AngleUnits::DEGREES> path_heading_degrees) {
-    double heading =
-        math::PI / 2.0 -
-        path_heading_degrees.get_value() * math::PI / 180.0;
-    heading = std::fmod(heading, math::TAU);
-    if (heading < 0.0) heading += math::TAU;
-    return math::angle<>(heading);
+    return math::normalize_angle(
+        math::angle<>(math::PI / 2.0 -
+                      path_heading_degrees.get_value() * math::PI / 180.0));
 }
 
 math::powerunit<math::PowerUnits::RAW_VOLTAGE> command_speed_for(
@@ -190,7 +187,8 @@ void DriveToPoseCall::drive_to_pose(drive::Drivetrain& drivetrain) const {
         const math::Point current = drivetrain.odometry().position();
         math::angle<> travel_heading = current.angle_to(pose.position);
         if (backwards) {
-            travel_heading = travel_heading + math::PI;
+            travel_heading = math::normalize_angle(
+                math::angle<>(travel_heading.get_value() + math::PI));
         }
         drivetrain.lemlib_turn_to_heading(travel_heading, max_speed,
                                           heading_tolerance, timeout);
@@ -269,7 +267,8 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                     }
                     step.point.x = x;
                     step.point.y = y;
-                    step.point.heading = heading;
+                    step.point.heading = math::normalize_angle(
+                        math::angle<math::AngleUnits::DEGREES>(heading));
                 }
             } else {
                 int rotations = (quadrant - 1) % 4;
@@ -287,7 +286,8 @@ AutonQueue::AutonQueue(const AutonRoutine& routine) : name_(routine.name) {
                     }
                     point.x = x;
                     point.y = y;
-                    point.heading = heading;
+                    point.heading = math::normalize_angle(
+                        math::angle<math::AngleUnits::DEGREES>(heading));
                 }
             }
 

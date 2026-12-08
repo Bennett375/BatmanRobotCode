@@ -46,11 +46,19 @@ The simulator loads Three.js and Rapier from jsDelivr, so an internet
 connection is required. Opening `index.html` directly as a `file://` URL is not
 supported by browsers because browsers block ES modules from local files.
 
+`tools/auton-designer/serve.py` is the local server the planner is built
+around: it serves the repository and accepts the routine save/load writes to
+the robot's `static/` folder. `serve.ps1` runs it. The plain
+`python -m http.server` alternative only reads routines, so saving from the
+planner needs the `serve.py` server.
+
 ## Desktop app (Windows)
 
 The desktop app uses the same studio and robot routines as the localhost
 website. It starts its own loopback-only server on an available port, so Python
-is not required and the browser website remains available separately.
+is not required and the browser website remains available separately. Its
+server accepts the same routine save and scrub writes into the robot's
+`static/` folder as the local server.
 
 From `tools/auton-designer/`, install the desktop dependencies and launch the
 app:
@@ -116,13 +124,37 @@ it down to its pictures. The bar across the top holds the score, clock, run
 buttons and the **Run** / **Build** switch, with the status line under it. The
 odometry is at the bottom left. H hides everything over the field.
 
+## Field page
+
+The **Field** page sets where the robot is put down, for free runs and for routes:
+
+- **Start X**, **Start Y** — inches from the centre of the field, -72 to 72.
+- **Heading** — degrees counter-clockwise from +X, 0 to 359.
+- **Quarter turns** — the same pose against each wall, 90 degrees apart about the
+  field centre, which is how the robot's quadrant start poses relate. **Use
+  robot pose** copies where the robot stands now; **Default start** returns to
+  the +X wall placement.
+- **Routes start here** — when ticked, a routine's own start line places the
+  robot at this spot instead of where the routine says.
+
+The values use the routine frame, the same one `.auton.json` poses use, so a
+routine's first waypoint can be typed straight in. A change resets the field and
+puts the robot at the new start at once, unless a run is going, and the choice is
+kept in the browser (`field:start`). It is simulator-only: the robot seeds its
+pose from `include/localization/field_config.hpp`, so an exported routine does
+not carry a start pose.
+
 ## Edit and export
 
 1. Select **Build** and open the **Build auton** page.
 2. Click the field to add waypoints; drag a waypoint to move it. **Save routine**
-   stores an editable draft in this browser.
+   stores an editable draft in this browser and writes the robot-ready `.auton.json`
+   into the server's `static/` folder for the routine's autonomous mode
+   (`override-game.auton.json` for Game, `override-skills.auton.json` for Skills).
 3. Set the autonomous mode, route controller, direction, and maximum motor
-   command. **Download robot routine** exports a `.auton.json` file.
+   command. **Download robot routine** exports a `.auton.json` file as a local
+   copy; the robot build reads the file the routine library just wrote into
+   `static/`, so a saved routine is already the one to build.
 4. To revise an existing point-based robot routine, use **Import routine**.
    Imported registered actions are retained. Script-only routines can
    be previewed from the Route page but are not editable as field waypoints.
@@ -136,18 +168,21 @@ The Route page loads the same files from `static/` that are embedded into the
 robot program. It can also open a downloaded `.auton.json` directly for a
 simulator preview. Select the robot file in the Route page, then use **Run
 route** in the top bar to start or stop it. **Routine library** opens locally
-saved simulator drafts, which are separate from robot asset files. Unsupported
-robot actions are reported rather than silently skipped.
+saved simulator drafts, which are separate from robot asset files; saving a
+routine writes its robot-ready file into the server's `static/` folder and
+deleting one scrubs that file from it. Unsupported robot actions are reported
+rather than silently skipped.
 
 ## Run an exported routine on the robot
 
 The V5 program does not load files directly from this browser. PROS embeds the
 files named by `ASSET(...)` at build time:
 
-1. Replace `static/override-game.auton.json` or
-   `static/override-skills.auton.json` with the downloaded file. If you choose a
-   different filename, add its matching `ASSET(...)` declaration in
-   `src/main.cpp` and select that asset in the autonomous routine.
+1. Save the routine from the planner (or copy the downloaded file to
+   `static/override-game.auton.json` / `static/override-skills.auton.json`; a new
+   filename needs a matching `ASSET(...)` declaration in `src/main.cpp` and a
+   new routine number). The library's save writes straight into `static/`, so
+   there is no download-and-copy step.
 2. In `src/main.cpp`, select autonomous routine `5` (game) or `6` (skills) with
    `robot_one_routine_number`.
 3. Build and upload the PROS program. The robot's `AutonQueue` parses and runs

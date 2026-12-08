@@ -46,11 +46,9 @@ bool parse_double(const std::string& field, double& result,
 }
 
 double normalize_heading(double heading) {
-    heading = std::fmod(heading, 360.0);
-    if (heading < 0.0) heading += 360.0;
-    // Avoid a negative zero in logs and output.
-    if (heading == 0.0) heading = 0.0;
-    return heading;
+    return math::normalize_angle(
+               math::angle<math::AngleUnits::DEGREES>(heading))
+        .get_value();
 }
 
 // PATH.JERRYIO convention: 0 degrees points +Y/north, 90 points +X/east.

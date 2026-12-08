@@ -29,9 +29,49 @@ function fileWithin(root, relativePath) {
   return filePath;
 }
 
+function readRequestBody(request) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
 async function serve(request, response) {
+  if (request.method === 'POST' || request.method === 'DELETE') {
+    const parsed = new URL(request.url, 'http://127.0.0.1');
+    const pathname = decodeURIComponent(parsed.pathname);
+    if (pathname.startsWith('/static/')) {
+      const name = pathname.slice('/static/'.length);
+      const filePath = fileWithin(staticRoot, name);
+      if (!filePath) {
+        response.writeHead(400).end(JSON.stringify({ error: 'Invalid routine file name.' }));
+        return;
+      }
+      if (request.method === 'DELETE') {
+        try {
+          await fs.unlink(filePath);
+        } catch (error) {
+          if (error?.code !== 'ENOENT') {
+            response.writeHead(500).end(JSON.stringify({ error: 'Failed to delete routine file.' }));
+            return;
+          }
+        }
+        response.writeHead(200, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify({ ok: true }));
+        return;
+      }
+      const body = await readRequestBody(request);
+      await fs.writeFile(filePath, body, 'utf8');
+      response.writeHead(200, { 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' }).end(JSON.stringify({ ok: true }));
+      return;
+    }
+    response.writeHead(405, { Allow: 'GET, HEAD, POST, DELETE' }).end();
+    return;
+  }
+
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    response.writeHead(405, { Allow: 'GET, HEAD, POST, DELETE' }).end();
     return;
   }
 

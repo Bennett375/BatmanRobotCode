@@ -17,6 +17,16 @@ namespace {
 
 const double kMinimumTurnCommand = 40.0;
 
+// LemLib takes headings in degrees, so every conversion out of the project's
+// [0, 2*pi) radians is wrapped into [0, 360) to keep one convention end to
+// end.
+double lemlib_degrees_for(double radians) {
+  return math::normalize_angle(
+             math::angle<math::AngleUnits::DEGREES>(
+                 90.0 - radians * 180.0 / math::PI))
+      .get_value();
+}
+
 DrivePower tank_rotation_for_heading_command(double command,
                                              double max_speed) {
   // Heading errors are counterclockwise-positive; positive tank rotation
@@ -53,8 +63,7 @@ bool Drivetrain::prepare_lemlib() {
 
   const math::Point position = odometry_.position();
   const double heading = odometry_.heading();
-  const double lemlib_heading_degrees =
-      90.0 - heading * 180.0 / math::PI;
+  const double lemlib_heading_degrees = lemlib_degrees_for(heading);
   char message[debug::log::MAX_TEXT + 1];
   std::snprintf(message, sizeof(message),
                 "[LemLib] sync pose=(%.2f,%.2f,%.1f deg)",
@@ -332,8 +341,7 @@ void Drivetrain::lemlib_move_to_pose(
   params.earlyExitRange = static_cast<float>(
       std::max(0.0, position_tolerance.get_value()));
 
-  const double heading_degrees =
-      90.0 - pose.heading * 180.0 / math::PI;
+  const double heading_degrees = lemlib_degrees_for(pose.heading);
   lemlib_chassis_->moveToPose(
       static_cast<float>(pose.position.x.get_value()),
       static_cast<float>(pose.position.y.get_value()),
@@ -588,8 +596,7 @@ void Drivetrain::lemlib_turn_to_heading(math::angle<> theta, DrivePower speed,
   params.minSpeed = max_speed >= 1.0 ? 1 : 0;
   params.earlyExitRange = static_cast<float>(
       std::max(0.0, threshold.get_value()) * 180.0 / math::PI);
-  const double heading_degrees =
-      90.0 - theta.get_value() * 180.0 / math::PI;
+  const double heading_degrees = lemlib_degrees_for(theta.get_value());
   char message[debug::log::MAX_TEXT + 1];
   std::snprintf(message, sizeof(message),
                 "[LemLib] turn start target=%.1f current=%.1f speed=%.0f",
