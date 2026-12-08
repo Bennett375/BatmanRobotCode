@@ -129,6 +129,7 @@
 
   #status { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:var(--dim); font-size:15px; text-align:center; }
   #odo-hud { position:fixed; left:calc(var(--rail-w) + 12px); bottom:12px; z-index:4; pointer-events:none; background:rgba(12,14,18,.84); border:1px solid #2a3140; border-left:3px solid #39d0ff; border-radius:8px; padding:6px 10px; font-size:12px; color:#cfd6e4; font-variant-numeric:tabular-nums; }
+  #rl-log { margin:0; max-height:120px; overflow:auto; font-size:11px; white-space:pre-wrap; color:#aab3c2; background:rgba(0,0,0,.25); border-radius:6px; padding:6px; }
   #odo-hud b { color:#fff; } body.clean #odo-hud { display:none; }
   body.clean #bar, body.clean #status-line, body.clean .page, body.clean #rail { display:none !important; }
   body.clean #odo-hud { left:12px; }
@@ -179,6 +180,8 @@
     <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Menu</span></button>
   <button data-page="p-route" title="Skills routes: pick one to watch, change one, or build your own">
     <svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><span class="lbl">Route<small id="rail-route"></small></span></button>
+  <button data-page="p-robot" title="Real robot: connect through the controller's USB cable, show the real robot beside the simulated one, record both">
+    <svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="10" rx="2"/><path d="M12 8V4M9 4h6M9 13h.01M15 13h.01M2 12v3M22 12v3"/></svg><span class="lbl">Real robot</span></button>
   <button data-page="p-controls" title="Robot controls: lift, claw, scoring presets, intake, match loads">
     <svg viewBox="0 0 24 24"><path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg><span class="lbl">Controls</span></button>
   <button data-page="p-views" title="View: camera angles, and what is drawn (zones, odometry, collision shapes)">
@@ -386,6 +389,30 @@
         </div>
         <div class="note">Dots on the field are the points the robot drives to: drag one to move it. The white crosses are the tile intersections. The green line is the planned path; the yellow line is where the robot really went. Saving never changes the robot code.</div>
       </div>
+    </div>
+  </section>
+
+  <section class="panel page min" id="p-robot">
+    <header><h3>Real robot</h3></header>
+    <div class="body">
+      <div id="rl-status" class="note">Not connected.</div>
+      <div class="grid"><button id="rl-connect" class="primary">Connect to the robot</button></div>
+      <div class="sub">While the robot runs</div>
+      <div class="grid g2">
+        <button id="rl-show" class="on" title="An orange outline where the real robot's odometry says it is, and the path it has driven">Show the real robot</button>
+        <button id="rl-drive" class="on" title="In Driver control the simulated robot gets the real controller's sticks and buttons">Its controller drives here</button>
+        <button id="rl-start" class="on" title="When the robot's Autonomous starts, the route that is lit starts here; when Driver control starts, a Free run starts here">Start runs together</button>
+        <button id="rl-record" class="on" title="Each Autonomous or Driver control run is recorded, real and simulated side by side, and saved to a file when it ends">Record each run</button>
+      </div>
+      <div class="sub">Now</div>
+      <table id="rl-now"></table>
+      <div class="sub">Recording</div>
+      <div id="rl-rec" class="note">Nothing recorded yet.</div>
+      <div class="grid"><button id="rl-rec-btn">Start recording</button></div>
+      <div class="sub">The robot's other messages</div>
+      <pre id="rl-log">(none yet)</pre>
+      <div class="note">Plug the VEX controller into this computer with a USB cable and turn the robot on. The robot program
+        must have the simulator link (sim_link) in it. Positions are inches and degrees in the route file's frame.</div>
     </div>
   </section>
 

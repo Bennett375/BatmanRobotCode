@@ -15,10 +15,12 @@ import { ROBOT } from './robot-config.js';
 import { scoreSkills } from './scoring.js';
 import { loadRoute, parseRoute, routeToField, ROUTE_URL, ROUTES, loadUserRoutes } from './route.js';
 import { initRouteEditor } from './route-editor.js';
+import { initRobotLink } from './robot-link.js';
 import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
+  { v: 'v0.74', date: '7 Dec 2026', notes: 'The real robot and the simulator together, in the desktop app: a new Real robot page connects through a USB cable to the VEX controller. The real robot shows as an orange outline with its path, its controller drives the simulated robot in Driver control, its Autonomous starts the route here, and each run is recorded, real and simulated side by side, and saved to a file.' },
   { v: 'v0.73', date: '7 Dec 2026', notes: 'Routes saved in the route editor are JSON files (NAME.auton.json, the batman.auton format Team Sim uses), in the app and in the browser. Routes saved as text before still open. A route can only be saved when every step is right.' },
   { v: 'v0.72', date: '3 Dec 2026', notes: 'Works without an internet connection. There is a desktop app too: Main Skills Sim.exe, in its own window. F11 fills the screen in the app.' },
   { v: 'v0.71', date: '3 Dec 2026', notes: 'The simulator is called Main Skills Sim. The odometry follows the robot while you drive by hand too, not only during a route.' },
@@ -225,6 +227,7 @@ const limits = new THREE.Group(); limits.visible = false; scene.add(limits);
 // ---------- panels: minimise buttons, version list ----------
 let settings = null;      // the Settings page (settings.js), set up once the renderer and the page exist
 let editor = null;        // the Route menu's Edit mode (route-editor.js), set up at the same time
+let robotLink = null;     // the real robot beside the simulator (robot-link.js, desktop app only)
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 // The side menu down the left edge
 // has one button per page; the version number at the top right opens the version history. Only one page is open
@@ -503,7 +506,8 @@ function readInputs(dt) {
   // A connected gamepad uses the team's layout (controller.cpp:105-215): left stick forward, right stick turn,
   // R1 intake in, R2 out, L1 / L2 lift, D-pad up / right / down claw angles, B score (rollers out + lift up while
   // held), Y standing-Pin pick-up.
-  const pad = navigator.getGamepads?.().find((p) => p && p.connected);
+  // The real robot's controller (robot-link.js) comes first, while the robot is in Driver control.
+  const pad = robotLink?.pad() || navigator.getGamepads?.().find((p) => p && p.connected);
   if (pad) {
     const ax = (i) => Math.round((pad.axes[i] ?? 0) * 127), b = (i) => !!pad.buttons[i]?.pressed;
     const press = (i) => { const now = b(i), was = edge[i]; edge[i] = now; return now && !was; };
@@ -1393,6 +1397,9 @@ window.addEventListener('resize', resize); resize();
 settings = initSettings({ scene, renderer, lights: { key, fill, hemi }, field, store, say,
   applyPixelRatio: (ratio) => { renderer.setPixelRatio(ratio); resize(); } });
 // Route menu, Edit mode (route-editor.js), and the routes saved from it (serve.ps1 keeps them in routes/mine).
+robotLink = initRobotLink({ scene, toScene, routeToField, pose, odo, auto, ROBOT, FIELD, say, store, toggleRoute,
+  startFree: () => { resetAll(); run.active = true; showRun(); showRouteButtons(); refreshStatus(); },
+  routeLabel: () => routePick?.label ?? null, score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }).total });
 editor = initRouteEditor({ scene, camera, canvas, controls, auto, say, store, readRoute, toggleRoute, pickRoute, setView, placePage, routePick: () => routePick });
 loadUserRoutes().then((ok) => {
   editor.saveAvailable(ok); showRoutePicks();
@@ -1496,6 +1503,7 @@ function frame() {
   settings.frame({ v: drive.v, w: drive.w, intake: robot.state.intake, rollers: robot.state.rollers, liftMoving: Math.abs(robot.state.liftDeg - lastLift) > 0.5 }); lastLift = robot.state.liftDeg;
   settings.watchFrame(dt);
   drawShapes();
+  robotLink?.frame(dt);
   if (follow) { const d = robot.group.position.clone().sub(lastRobot); camera.position.add(d); controls.target.add(d); }
   lastRobot.copy(robot.group.position);
   uiClock += dt;
@@ -1507,6 +1515,6 @@ function frame() {
 frame();
 
 // handles for inspection from the console / automated checks
-window.sim = { scene, camera, controls, robot, field, objects, pose, setView, setMech, applyPose, studio, macros, preset, target, keys, run, tick, resetAll, driveMix, stickCurve, toggleInReach, flipperReach, flip, readDistance, wallFix, loaderInReach, loads, loadMode, pushToggle, stackTop, aim, held, route, routeToField, ROUTE_URL, routes: ROUTES, pickRoute, get routePick() { return routePick; }, get editor() { return editor; }, setFieldMode, get fieldMode() { return fieldMode; }, ff, toggleRoute, auto, noise, odo, startRoute, stopRoute, readRoute, advance,
+window.sim = { scene, camera, controls, robot, field, objects, pose, setView, setMech, applyPose, studio, macros, preset, target, keys, run, tick, resetAll, driveMix, stickCurve, toggleInReach, flipperReach, flip, readDistance, wallFix, loaderInReach, loads, loadMode, pushToggle, stackTop, aim, held, route, routeToField, ROUTE_URL, routes: ROUTES, pickRoute, get routePick() { return routePick; }, get editor() { return editor; }, get robotLink() { return robotLink; }, setFieldMode, get fieldMode() { return fieldMode; }, ff, toggleRoute, auto, noise, odo, startRoute, stopRoute, readRoute, advance,
   score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }), get physics() { return physics; }, THREE };
 attachTests(window.sim);

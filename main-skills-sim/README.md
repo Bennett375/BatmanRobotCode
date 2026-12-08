@@ -146,6 +146,31 @@ use. Each step is a `command` with its arguments, for example
 **Settings > Field** switches between the Skills field (all Goals empty) and the starting layout of a normal
 Match. Only the layout changes: the clock and the score are still the Skills ones, and there is one robot.
 
+## The real robot and the simulator together
+
+In the Windows app, the **Real robot** page links the simulator to the real robot while it drives. Plug the
+VEX controller into the computer with a USB cable, turn the robot on and press **Connect to the robot**. A USB
+cable straight to the brain works too. The robot program has to send its state: both robot programs do, through
+`sim_link` (`include/robot/sim_link.hpp`), ten times a second. The app only listens; it never sends anything to
+the robot.
+
+While the robot runs:
+
+- **Show the real robot**: an orange outline where the real robot's odometry says it is, and the path it drove.
+- **Its controller drives here**: in Driver control the simulated robot gets the real controller's sticks and
+  buttons, with the same buttons as a gamepad.
+- **Start runs together**: when the robot's Autonomous starts, the route that is lit starts here; when Driver
+  control starts, a Free run starts here.
+- **Record each run**: each Autonomous or Driver control run is recorded, ten pairs a second, and saved when it
+  ends. **Start recording** records by hand.
+
+Recordings go to `recordings/` beside the app (or `Documents\Main Skills Sim\recordings` when the app stands
+alone), one JSON file per run, named by date, time and mode. Each sample has the time, the real robot's odometry,
+where the simulated robot is and where it believes it is, the sticks and the buttons. Positions are inches and
+degrees in the route file's frame. The page also shows the robot's other output, such as the `[load]` lines.
+
+The browser version has no robot link: browsers cannot read the USB port without a helper program.
+
 ## What is in the folder
 
 | Path | |
@@ -159,3 +184,4 @@ Match. Only the layout changes: the clock and the score are still the Skills one
 | `desktop-app/`, `tools/build-app.ps1` | What the app is built from |
 | `model-3d/routes/mine/` | Routes saved from the route editor, as `.auton.json` files (made when you first save one) |
 | `robot-copy/static/skills_route.txt` | Route 22, a copy of the file in the robot program |
+| `recordings/` | Recordings of the real robot beside the simulator (made when the first is saved) |
