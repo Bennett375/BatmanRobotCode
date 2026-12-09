@@ -21,7 +21,8 @@ import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
-  { v: 'v0.76', date: '8 Dec 2026', notes: 'Route coordinates flipped to match the field: the red Alliance Station's wall is at x = -72, so the robot starts at x = -59.95 facing it (heading 180). Every route was turned half a turn about the field centre, so the robot drives exactly the same path. The odometry readout and the Real robot page use the new numbers.' },
+  { v: 'v0.77', date: '8 Dec 2026', notes: 'The flippers turn the right way: with the intake running inward, the paddle at a Toggle comes up from below and lifts it, as on the real robot. Two passes still turn a Toggle to red. Also fixes v0.76, which did not load.' },
+  { v: 'v0.76', date: '8 Dec 2026', notes: 'Route coordinates flipped to match the field: the wall by the red Alliance Station is at x = -72, so the robot starts at x = -59.95 facing it (heading 180). Every route was turned half a turn about the field centre, so the robot drives exactly the same path. The odometry readout and the Real robot page use the new numbers.' },
   { v: 'v0.75', date: '7 Dec 2026', notes: 'Tuning the real robot: the Skills robot code has a tuning mode (TUNING_MODE in src/main.cpp) with drive, turn, square, push-by-hand, spin-by-hand and sit-still tests picked on the controller. The Real robot page lists each result, takes what the field tiles show, and suggests the drive and turn PID numbers, the tracking wheel radius and the inertial sensor scale (imu_scale, new in the robot code). Results are saved to a file.' },
   { v: 'v0.74', date: '7 Dec 2026', notes: 'The real robot and the simulator together, in the desktop app: a new Real robot page connects through a USB cable to the VEX controller. The real robot shows as an orange outline with its path, its controller drives the simulated robot in Driver control, its Autonomous starts the route here, and each run is recorded, real and simulated side by side, and saved to a file.' },
   { v: 'v0.73', date: '7 Dec 2026', notes: 'Routes saved in the route editor are JSON files (NAME.auton.json, the batman.auton format Team Sim uses), in the app and in the browser. Routes saved as text before still open. A route can only be saved when every step is right.' },
@@ -651,10 +652,10 @@ function seatToggle(tg, snap) {
 //   - A paddle pushes a Toggle while its bar is within 45 degrees of level, and that pass turns the Toggle one
 //     face. Two quarter-turns from upright are one face and four are two - what the team's `toggle` routine
 //     does with its four calls, and what each `toggle` step did here before (half a face).
-//   - Which way: running the intake INWARD turns a Toggle top away from the field (blue, then red, from the
-//     start); running it outward turns it back. A `toggle` step runs them inward, the opposite way to a plain
-//     intake.toggle() (robot::skills_toggle_direction in robot-copy include/robot/intake.hpp). What the
-//     Toggle then does is assumed.
+//   - Which way (checked on the real robot): running the intake INWARD, the paddle at the Toggle comes up from
+//     below and lifts the Toggle's edge nearest the field, so that face rolls up and over toward the wall (blue,
+//     then red, from the start: two passes to red); running it outward turns it back. A `toggle` step runs them inward, the opposite way to a plain
+//     intake.toggle() (robot::skills_toggle_direction in robot-copy include/robot/intake.hpp).
 //   - In reach: the shaft within a paddle's length of the Toggle's edge. The robot does not have to touch it.
 const FLIP = { reach: ROBOT.extras.flipperPaddleReach.value + 1.25, rate: 6.0, quarter: 0.3, window: Math.PI / 4 };
 const SPINNERS = [-1, 1].map((s) => new THREE.Vector3(ROBOT.extras.flipperAxisX.value, 0, s * (ROBOT.intake.armHalfSpacing.value + 0.64)));

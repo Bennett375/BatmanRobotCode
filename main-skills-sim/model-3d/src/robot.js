@@ -491,7 +491,7 @@ export function buildRobot() {
     // The spinning flippers: angle of the bars in radians, 0 = upright (parked). Positive = the way the intake
     // turns them when it runs outward: the paddle at the front comes up. main.js keeps the angle.
     flipper: FLIP,
-    setFlipper(a) { state.flipper = a; for (const g of flipSpin) g.rotation.z = a; },
+    setFlipper(a) { state.flipper = a; for (const g of flipSpin) g.rotation.z = -a; },   // inward (a falling): the paddle at the front comes UP
     // spin wheels / rollers. left/right in rad of wheel rotation this frame.
     animate(dt, wheelL = 0, wheelR = 0) {
       for (const w of spin.driveL) w.rotation.z -= wheelL;
