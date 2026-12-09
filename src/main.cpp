@@ -283,7 +283,7 @@ void toggle_until_target_color() {
 }
 #endif
 
-// These are the action names offered by tools/auton-designer.  Keep the
+// These are the action names a .auton.json routine can use.  Keep the
 // implementation here, next to the robot-specific mechanisms, while the file
 // format itself remains portable between routines.
 void register_designer_actions() {

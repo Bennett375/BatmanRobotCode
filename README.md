@@ -12,12 +12,10 @@ Its Skills routes belong to the robot program in
 [BATMAN-47874R-Skills](https://github.com/KingBear6725/BATMAN-47874R-Skills), not to the routines in this
 repository's `src` and `static` folders.
 
-## Auton designer
+## Simulator
 
-[tools/auton-designer](tools/auton-designer) is the point-based simulator and routine editor. New routines use
-the versioned `.auton.json` format; the robot still reads legacy `.auton.txt` assets for compatibility.
-Its VS Code MCP integration can start and monitor those routes in a local
-simulation; see the [MCP setup](tools/auton-designer/README.md#mcp-simulation-tools).
+[main-skills-sim](main-skills-sim) is the simulator and route editor. Routines use the versioned `.auton.json`
+format; the robot still reads legacy `.auton.txt` assets for compatibility.
 
 ## Robot code
 

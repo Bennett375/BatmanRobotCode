@@ -140,7 +140,7 @@ route that has only its start, and your first click on the tiles is the first po
   also copied to the repository's `static/` folder, so the simulator and the robot code share their routes.
   "Delete route" removes a route you saved (press it twice).
 
-A saved route is JSON in the `batman.auton` format, version 2, the format Team Sim and the team's robot code
+A saved route is JSON in the `batman.auton` format, version 2, the format the team's robot code
 use. Each step is a `command` with its arguments, for example
 `{ "type": "command", "name": "drive", "args": ["24"] }`. The built-in routes are saved in the same format, and
 routes saved as text files by older versions still open.

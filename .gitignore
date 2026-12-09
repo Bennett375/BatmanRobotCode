@@ -16,5 +16,3 @@ temp.log
 temp.errors
 *.ini
 .d/
-tools/auton-designer/node_modules/
-tools/auton-designer/release/

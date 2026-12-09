@@ -9,16 +9,8 @@
   `override-skills.auton.json` for routine 6. Route 22's command steps run
   through the handlers registered by `register_route_commands()`, also in
   `src/main.cpp`.
-- The planner routine library saves robot-ready routines into `static/` through
-  the studio server (browser `serve.py`, desktop app server) and scrubs a
-  routine's file from `static/` when the library entry is deleted; the robot
-  embeds whatever `static/` file its routine number selects. A saved routine is
-  therefore the file the robot runs after a plain rebuild.
-- `tools/auton-designer/` is the point-based planner and its desktop/MCP
-  integration.
-- `main-skills-sim/` is a separate command-based Skills simulator and route
-  editor. It is not a duplicate of `tools/auton-designer/`: they use different
-  route models and serve different workflows. Its bundled routes and the routes
+- `main-skills-sim/` is the simulator and route editor (Main Skills Sim). Its
+  bundled routes and the routes
   saved by its editor are `batman.auton` version 2 JSON in
   `main-skills-sim/robot-copy/static/`; saves are mirrored to the repository's
   `static/` folder when it is present. Legacy text routes are still read.
@@ -72,30 +64,9 @@ Only signed *differences* stay in `[-pi, pi)`, because they answer which way and
 how far to turn; `math::angle_error()` is the API for those. Filter state may be
 continuous internally, but normalize before it leaves the class.
 
-## MCP server
-
-The VS Code MCP server name/handle is `batman-auton-planner`, configured in
-`.vscode/mcp.json`. It runs
-`tools/auton-designer/desktop/mcp-server.mjs` and provides:
-
-- Simulation: `start_auton_run`, `get_auton_run_status`, `stop_auton_run`
-- Routine library: `create_auton_routine`, `list_auton_routines`,
-  `get_auton_routine`, `edit_auton_routine`, `export_auton_routine`
-
-Exports return `.auton.json` content; they do not write routine files outside
-the planner's local library. Simulation/status data is local and does not
-control a physical robot.
-
-The planner library itself saves and scrubs the robot's `static/` folder:
-saving a routine writes its robot-ready `.auton.json` (mode-based file name) into
-`static/`, and deleting a routine removes that file from `static/`.
 
 ## Validation
 
-- Planner format and field-setup tests:
-  `node --test tools\auton-designer\route-format.test.mjs tools\auton-designer\field-setup.test.mjs`
-- Install planner dependencies from `tools/auton-designer/` with `npm install`
-  when needed for the desktop/MCP app.
 - Build robot firmware with `pros make` in the repository root when the PROS
   CLI/toolchain is available.
 
