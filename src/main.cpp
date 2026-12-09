@@ -48,7 +48,7 @@ ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
 
 
-inline constexpr int robot_one_routine_number = 8;
+inline constexpr int robot_one_routine_number = 5;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -71,7 +71,7 @@ inline constexpr double tracking_R = 0.2;
 
 // Skills run (route 22) turns the Toggle to the red Alliance face; a blue or
 // yellow face is a different run's scoring colour.
-inline const hardware::RGB target_toggle_color = hardware::Color::RED;
+inline const hardware::RGB target_toggle_color = hardware::Color::BLUE;
 
 
 #if ACTIVE_ROBOT == 1
@@ -274,7 +274,7 @@ void toggle_until_target_color() {
     for (int attempt = 0; attempt < max_attempts; ++attempt) {
         if (intake.toggle_to_color(color_sensor, target_toggle_color,
                                    robot::toggle_speed,
-                                   4.0 * robot::toggle_quarter_degrees, 10, 2,
+                                   8.0 * robot::toggle_quarter_degrees, 10, 2,
                                    keep_toggle_engaged)) {
             return;
         }
