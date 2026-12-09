@@ -4,8 +4,8 @@
 //   - "model-3d" lies beside the program: that folder is used, so a change to it shows the next time the program
 //     is opened.
 //   - otherwise: the copy packed into the program when it was built (tools\build-app.ps1).
-// Routes saved in the route editor go to model-3d\routes\mine in the first case, and to
-// Documents\Main Skills Sim\routes in the second.
+// Routes saved in the route editor go to robot-copy\static in the first case (mirrored to the repository's
+// static\ folder when it is there), and to Documents\Main Skills Sim\static in the second.
 //
 // The window is Microsoft Edge WebView2, which is part of Windows 11 and of up-to-date Windows 10. The page asks
 // for its files at the made-up address below; every request to it is answered in here and never leaves the program.
@@ -89,22 +89,26 @@ static class Program
 class SimFiles
 {
     readonly string folder;          // the folder that holds model-3d, or null when the packed copy is used
-    readonly string routes;          // where routes are saved
+    readonly string routes;          // where routes are saved (robot-copy\static, or Documents\Main Skills Sim\static)
+    readonly string mirror;          // the repository's static\ folder, when the simulator sits inside the repository
     readonly string recordings;      // where recordings of the real robot beside the simulator are saved
     readonly Dictionary<string, byte[]> packed = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-    const string MinePath = "model-3d/routes/mine/";
+    const string StaticPath = "robot-copy/static/";
 
     public SimFiles()
     {
         string here = AppDomain.CurrentDomain.BaseDirectory;
-        if (File.Exists(Path.Combine(here, "model-3d\\index.html")) && File.Exists(Path.Combine(here, "robot-copy\\static\\skills_route.txt")))
+        if (File.Exists(Path.Combine(here, "model-3d\\index.html")) && Directory.Exists(Path.Combine(here, "robot-copy\\static")))
         {
             folder = here;
-            routes = Path.Combine(here, "model-3d\\routes\\mine");
+            routes = Path.Combine(here, "robot-copy\\static");
+            DirectoryInfo parent = new DirectoryInfo(here).Parent;
+            // Only mirror into the robot repository, where src\ and static\ sit beside main-skills-sim.
+            if (parent != null && Directory.Exists(Path.Combine(parent.FullName, "static")) && Directory.Exists(Path.Combine(parent.FullName, "src"))) mirror = Path.Combine(parent.FullName, "static");
             recordings = Path.Combine(here, "recordings");
             return;
         }
-        routes = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Main Skills Sim\\routes");
+        routes = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Main Skills Sim\\static");
         recordings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Main Skills Sim\\recordings");
         using (var zip = new ZipArchive(new MemoryStream(Program.Packed("simulator.zip")), ZipArchiveMode.Read))
             foreach (ZipArchiveEntry entry in zip.Entries)
@@ -120,17 +124,20 @@ class SimFiles
     public byte[] Read(string path)
     {
         if (path.IndexOf("..", StringComparison.Ordinal) >= 0 || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0) return null;
-        if (path.StartsWith(MinePath, StringComparison.OrdinalIgnoreCase))
+        if (path.StartsWith(StaticPath, StringComparison.OrdinalIgnoreCase))
         {
-            // A route saved as text by an older version is asked for by its .auton.json name too.
-            Match m = Regex.Match(path.Substring(MinePath.Length), "^([a-z0-9][a-z0-9-]{0,39})\\.(auton\\.json|txt)$");
-            if (!m.Success) return null;
-            string slug = m.Groups[1].Value;
-            return m.Groups[2].Value == "txt" ? ReadFile(OldRouteFile(slug)) : ReadFile(RouteFile(slug)) ?? ReadFile(OldRouteFile(slug));
+            // A saved route is asked for by its .auton.json name; older versions saved .txt instead.
+            Match m = Regex.Match(path.Substring(StaticPath.Length), "^([a-z0-9][a-z0-9-]{0,39})\\.(auton\\.json|txt)$");
+            if (m.Success)
+            {
+                string slug = m.Groups[1].Value;
+                byte[] saved = m.Groups[2].Value == "txt" ? ReadFile(OldRouteFile(slug)) : ReadFile(RouteFile(slug));
+                if (saved != null) return saved;
+            }
         }
         if (folder == null) { byte[] bytes; return packed.TryGetValue(path, out bytes) ? bytes : null; }
         // Nothing beside the simulator's own two folders is ever handed out.
-        if (!path.StartsWith("model-3d/", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("robot-copy/static/", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!path.StartsWith("model-3d/", StringComparison.OrdinalIgnoreCase) && !path.StartsWith(StaticPath, StringComparison.OrdinalIgnoreCase)) return null;
         return ReadFile(Path.Combine(folder, path.Replace('/', '\\')));
     }
 
@@ -164,6 +171,13 @@ class SimFiles
         {
             if (File.Exists(file)) File.Delete(file);
             if (File.Exists(OldRouteFile(slug))) File.Delete(OldRouteFile(slug));
+            if (mirror != null)
+            {
+                string mirrorFile = Path.Combine(mirror, slug + ".auton.json");
+                if (File.Exists(mirrorFile)) File.Delete(mirrorFile);
+                string mirrorOld = Path.Combine(mirror, slug + ".txt");
+                if (File.Exists(mirrorOld)) File.Delete(mirrorOld);
+            }
             return "{\"ok\":true}";
         }
         string text = "";
@@ -171,6 +185,11 @@ class SimFiles
         if (text.Length < 1 || text.Length > 400000) { status = 413; return Failed("the route is empty or too long"); }
         Directory.CreateDirectory(routes);
         File.WriteAllText(file, text, new UTF8Encoding(false));
+        if (mirror != null)
+        {
+            Directory.CreateDirectory(mirror);
+            File.WriteAllText(Path.Combine(mirror, slug + ".auton.json"), text, new UTF8Encoding(false));
+        }
         return "{\"ok\":true,\"file\":" + Quote(file) + "}";
     }
 
@@ -180,16 +199,14 @@ class SimFiles
         if (Directory.Exists(routes))
         {
             var files = new List<string>(Directory.GetFiles(routes, "*.auton.json"));
-            files.AddRange(Directory.GetFiles(routes, "*.txt"));
             files.Sort(StringComparer.OrdinalIgnoreCase);
             var seen = new HashSet<string>();
             foreach (string f in files)
             {
                 string file = Path.GetFileName(f);
-                bool json = file.EndsWith(".auton.json", StringComparison.OrdinalIgnoreCase);
-                string slug = json ? file.Substring(0, file.Length - ".auton.json".Length) : Path.GetFileNameWithoutExtension(f);
+                string slug = file.Substring(0, file.Length - ".auton.json".Length);
                 if (!Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$") || !seen.Add(slug)) continue;
-                string name = json ? NameInJson(f, slug) : NameInText(f, slug);
+                string name = NameInJson(f, slug);
                 if (list.Length > 0) list.Append(',');
                 list.Append("{\"slug\":" + Quote(slug) + ",\"name\":" + Quote(name) + "}");
             }
@@ -197,7 +214,7 @@ class SimFiles
         return "{\"ok\":true,\"routes\":[" + list + "]}";
     }
 
-    // The route's name: "name" in the JSON, or the ROUTE line at the top of an old text route.
+    // The route's name, from "name" in the JSON.
     static string NameInJson(string file, string slug)
     {
         try
@@ -208,14 +225,6 @@ class SimFiles
             return slug;
         }
         catch (Exception) { return slug + " (not readable)"; }
-    }
-
-    static string NameInText(string file, string slug)
-    {
-        string firstLine;
-        using (var reader = new StreamReader(file, Encoding.UTF8)) firstLine = reader.ReadLine() ?? "";
-        Match m = Regex.Match(firstLine, "^# ROUTE \"(.+)\"");
-        return m.Success ? m.Groups[1].Value : slug;
     }
 
     public static string Failed(string why) { return "{\"ok\":false,\"error\":" + Quote(why) + "}"; }

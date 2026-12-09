@@ -298,6 +298,10 @@ void RollerClaw::outtake(double speed) {
     roller_motor.spin(-std::abs(speed));
 }
 
+double RollerClaw::roller_current() const {
+    return roller_motor.current_draw();
+}
+
 void RollerClaw::intake_for(double speed, std::uint32_t duration_ms) {
     stop_persistent_intake();
     roller_motor.start();

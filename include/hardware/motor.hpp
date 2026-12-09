@@ -130,6 +130,16 @@ class Motor {
    */
   double position() const;
 
+  /**
+   * Return the motor's current draw in milliamps.
+   *
+   * A load passing through a mechanism raises this reading, so routines can
+   * wait for a game element to reach the intake. PROS returns PROS_ERR when
+   * the device cannot be read; callers should treat negative values as
+   * unavailable.
+   */
+  double current_draw() const;
+
   /** Configure the motor to coast before subsequent movement. */
   void start();
 

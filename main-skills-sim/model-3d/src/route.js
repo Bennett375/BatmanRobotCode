@@ -1,19 +1,22 @@
-// The Skills route. It is written down once, in robot-copy/static/skills_route.txt, and read twice: by the robot
-// program (robot-copy/src/autonomous/skills_route.cpp) and by this file. The grammar is described at the top of
-// the route file; keep this reader and the C++ one in step when a command is added.
-// Routes saved from the route editor are JSON instead (the batman.auton format, version 2); both are read here.
+// The Skills route. The robot program's copy is written down once, in robot-copy/static/skills_route.txt, and read
+// twice: by the robot program (robot-copy/src/autonomous/skills_route.cpp) and by this file. The grammar is
+// described at the top of the route file; keep this reader and the C++ one in step when a command is added.
+// The simulator's own routes, and everything saved from the route editor, are JSON instead (the batman.auton
+// format, version 2) in robot-copy/static/, the folder shared with the robot code. Old text files are still read.
 import { FIELD } from './field-data.js';
 
-export const ROUTE_URL = '../robot-copy/static/skills_route.txt';
+export const ROUTE_URL = '../robot-copy/static/skills-route-22.auton.json';
 // The routes the Route menu offers. The first is the one played unless another is picked.
-// The robot code's route is first, so the page opens with it unless another is remembered. That file is
-// robot-copy/static/skills_route.txt (route 22). The other routes live in routes/.
+// The robot code's route is first, so the page opens with it unless another is remembered. All of them
+// are batman.auton version 2 JSON in the simulator's static folder (robot-copy/static), the same folder
+// the route editor saves into. The robot program's own copy of route 22 is still
+// robot-copy/static/skills_route.txt, which is what the robot is built from.
 export const ROUTES = [
-  { id: '22', label: 'Route 22 (robot code)', file: 'robot-copy/static/skills_route.txt', url: ROUTE_URL, about: 'The route the robot program in VS Code is built from. Straight lines on the tile grid: the robot stops and turns only over tile intersections and drives straight from one to the next, along the tile lines or diagonally. It stays out of the lane beside the first Goal. 88 points in 57.0 s.' },
-  { id: '21', label: 'Route 21 (curves, quicker)', file: 'model-3d/routes/route-21.txt', url: 'routes/route-21.txt', about: 'The same drops as route 22, driven in curves and down the lane between the first Goal and the red wall: 88 points in 54.9 s, and still 88 when every load comes 0.6 s late. Simulator only.' },
-  { id: '20', label: 'Route 20 (robot code until 2 Dec)', file: 'model-3d/routes/route-20.txt', url: 'routes/route-20.txt', about: 'The robot code from 30 Nov to 2 Dec 2026. Route 17 with the stops taken out that could go: 88 points in 53.6 s. On the way to the second tape-line stack its back corner hits the Cups against the red wall. Simulator only.' },
-  { id: '17', label: 'Route 17 (robot code until 30 Nov)', file: 'model-3d/routes/route-17.txt', url: 'routes/route-17.txt', about: 'The robot code until 30 Nov 2026. Reverses down the lane beside the first Goal, drives to points on the field, aims each push onto a Goal at the Goal, and waits at the Loader for the load itself. 88 points in 56.8 s. Simulator only.' },
-  { id: '19', label: 'Route 19 (wall checks on)', file: 'model-3d/routes/route-19.txt', url: 'routes/route-19.txt', about: 'Route 17 with its distance-sensor wall checks switched on at each Loader visit. Not tested since the pushes onto the Goals were changed in both routes.' },
+  { id: '22', slug: 'skills-route-22', label: 'Route 22 (robot code)', file: 'robot-copy/static/skills-route-22.auton.json', url: ROUTE_URL, about: 'The route the robot program in VS Code is built from. Straight lines on the tile grid: the robot stops and turns only over tile intersections and drives straight from one to the next, along the tile lines or diagonally. It stays out of the lane beside the first Goal. 88 points in 57.0 s.' },
+  { id: '21', slug: 'route-21', label: 'Route 21 (curves, quicker)', file: 'robot-copy/static/route-21.auton.json', url: '../robot-copy/static/route-21.auton.json', about: 'The same drops as route 22, driven in curves and down the lane between the first Goal and the red wall: 88 points in 54.9 s, and still 88 when every load comes 0.6 s late. Simulator only.' },
+  { id: '20', slug: 'route-20', label: 'Route 20 (robot code until 2 Dec)', file: 'robot-copy/static/route-20.auton.json', url: '../robot-copy/static/route-20.auton.json', about: 'The robot code from 30 Nov to 2 Dec 2026. Route 17 with the stops taken out that could go: 88 points in 53.6 s. On the way to the second tape-line stack its back corner hits the Cups against the red wall. Simulator only.' },
+  { id: '17', slug: 'route-17', label: 'Route 17 (robot code until 30 Nov)', file: 'robot-copy/static/route-17.auton.json', url: '../robot-copy/static/route-17.auton.json', about: 'The robot code until 30 Nov 2026. Reverses down the lane beside the first Goal, drives to points on the field, aims each push onto a Goal at the Goal, and waits at the Loader for the load itself. 88 points in 56.8 s. Simulator only.' },
+  { id: '19', slug: 'route-19', label: 'Route 19 (wall checks on)', file: 'robot-copy/static/route-19.auton.json', url: '../robot-copy/static/route-19.auton.json', about: 'Route 17 with its distance-sensor wall checks switched on at each Loader visit. Not tested since the pushes onto the Goals were changed in both routes.' },
 ];
 
 const num = (w) => (w !== undefined && w !== '' && Number.isFinite(Number(w)) ? Number(w) : null);
@@ -81,17 +84,20 @@ const hasCommand = (command) => Object.prototype.hasOwnProperty.call(CHECK, comm
 export const checkStep = (command, args) => hasCommand(command) ? CHECK[command](args) : 'is not a route command';
 
 // ---------- routes built in the route editor ----------
-// They are saved by the simulator's own server (serve.ps1) as versioned JSON in model-3d/routes/mine/.
+// They are saved by the simulator's own server (serve.ps1 or the desktop app) as versioned JSON in
+// robot-copy/static/, the same folder the bundled routes live in. When the simulator runs inside the robot
+// repository, the server also writes the same file to the repository's static/ folder, so the robot code and
+// the simulator share one set of route files.
 const API = '/api/routes';
 export const slugOf = (name) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-export const userRoute = (slug, name) => ({ id: 'mine:' + slug, slug, user: true, label: name, file: `model-3d/routes/mine/${slug}.auton.json`, url: `routes/mine/${slug}.auton.json`, about: 'Built in the route editor. Simulator only: the robot code is not changed.' });
+export const userRoute = (slug, name) => ({ id: 'mine:' + slug, slug, user: true, label: name, file: `robot-copy/static/${slug}.auton.json`, url: `../robot-copy/static/${slug}.auton.json`, about: 'Built in the route editor and saved in the static folder. Simulator only: the robot code is not changed.' });
 // Adds the saved routes to ROUTES. Returns false when the server cannot save routes (an older serve.ps1 still
 // running, or the page served by something else), so the editor can say so.
 export async function loadUserRoutes() {
   try {
     const res = await fetch(API, { cache: 'no-store' }); if (!res.ok) return false;
     const data = await res.json(); if (!data.ok) return false;
-    for (const r of data.routes) if (!ROUTES.some((x) => x.id === 'mine:' + r.slug)) ROUTES.push(userRoute(r.slug, r.name));
+    for (const r of data.routes) if (!ROUTES.some((x) => x.slug === r.slug)) ROUTES.push(userRoute(r.slug, r.name));
     return true;
   } catch { return false; }
 }
@@ -101,19 +107,15 @@ async function post(path, slug, body) {
   if (!res.ok || !data?.ok) throw new Error(data?.error || (res.status === 404 ? 'this simulator window cannot save routes; close it and open "Start simulator.cmd" again' : `the server answered ${res.status}`));
   return data;
 }
-export async function saveUserRoute(name, text) {
-  const slug = slugOf(name); if (!slug) throw new Error('give the route a name with letters or digits in it');
-  const draft = parseDraft(text);
-  if (!draft.length) throw new Error('the route file has no steps');
-  const invalid = draft.find((step) => !hasCommand(step.command) || CHECK[step.command](step.args));
-  if (invalid) throw new Error(`cannot save invalid step: ${stepText(invalid)}`);
-  // The comment lines above a step are kept with it as that step's notes, so they come back when the route is opened
-  // again; the top-level notes hold them all for tools that read only those.
+// One route in the canonical format: every step is a command with its words as string arguments. The comment
+// lines above a step are kept with it as that step's notes, so they come back when the route is opened again;
+// the top-level notes hold them all for tools that read only those.
+export function canonicalFromDraft(name, draft) {
   const notesOf = (step) => (step.lead || []).map((line) => line.replace(/^\s*#\s?/, '')).filter(Boolean);
-  const canonical = {
+  return {
     format: 'batman.auton',
     version: 2,
-    name: String(name).trim() || slug,
+    name: String(name).trim() || 'route',
     mode: 'SKILLS',
     settings: { route: 'BOOMERANG', backwards: false, speed: 60 },
     steps: draft.map((step) => ({
@@ -125,6 +127,16 @@ export async function saveUserRoute(name, text) {
     })),
     notes: draft.flatMap(notesOf),
   };
+}
+export async function saveUserRoute(name, text) {
+  const slug = slugOf(name); if (!slug) throw new Error('give the route a name with letters or digits in it');
+  const builtin = ROUTES.find((r) => r.slug === slug && !r.user);
+  if (builtin) throw new Error(`"${builtin.label}" is a built-in route; give this one another name`);
+  const draft = parseDraft(text);
+  if (!draft.length) throw new Error('the route file has no steps');
+  const invalid = draft.find((step) => checkStep(step.command, step.args));
+  if (invalid) throw new Error(`cannot save invalid step: ${stepText(invalid)}`);
+  const canonical = canonicalFromDraft(name, draft);
   await post('save', slug, JSON.stringify(canonical, null, 2) + '\n');
   let r = ROUTES.find((x) => x.id === 'mine:' + slug);
   if (r) r.label = name; else { r = userRoute(slug, name); ROUTES.push(r); }

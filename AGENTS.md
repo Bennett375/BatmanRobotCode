@@ -5,8 +5,10 @@
 - `src/` and `include/` contain the PROS/VEX V5 robot code. Autonomous loading
   and queue execution live in `src/autonomous/` and `include/autonomous/`.
 - `static/` contains routines embedded into the robot at build time.
-  `src/main.cpp` selects `override-game.auton.json` for routine 5 and
-  `override-skills.auton.json` for routine 6.
+  `src/main.cpp` selects `skills-route-22.auton.json` for routine 5 and
+  `override-skills.auton.json` for routine 6. Route 22's command steps run
+  through the handlers registered by `register_route_commands()`, also in
+  `src/main.cpp`.
 - The planner routine library saves robot-ready routines into `static/` through
   the studio server (browser `serve.py`, desktop app server) and scrubs a
   routine's file from `static/` when the library entry is deleted; the robot
@@ -16,8 +18,10 @@
   integration.
 - `main-skills-sim/` is a separate command-based Skills simulator and route
   editor. It is not a duplicate of `tools/auton-designer/`: they use different
-  route models and serve different workflows. Its bundled routes are legacy
-  text; routes saved by its editor use versioned JSON.
+  route models and serve different workflows. Its bundled routes and the routes
+  saved by its editor are `batman.auton` version 2 JSON in
+  `main-skills-sim/robot-copy/static/`; saves are mirrored to the repository's
+  `static/` folder when it is present. Legacy text routes are still read.
 
 ## Canonical autonomous format
 

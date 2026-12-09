@@ -33,7 +33,7 @@ constexpr math::fieldunit<> field_width = 144.0;
  * the heading advance by a quarter turn from one quadrant to the next.
  */
 #if quadrant == 1
-constexpr math::fieldunit<> start_position_x = -72.0;
+constexpr math::fieldunit<> start_position_x = -62.0;
 constexpr math::fieldunit<> start_position_y = 0.0;
 constexpr math::angle<> start_heading = math::PI;
 #elif quadrant == 2

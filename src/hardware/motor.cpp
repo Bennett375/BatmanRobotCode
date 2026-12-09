@@ -411,6 +411,10 @@ double Motor::position() const {
   return raw;
 }
 
+double Motor::current_draw() const {
+  return static_cast<double>(motor_.get_current_draw());
+}
+
 void Motor::start() {
   lock_command();
   motor_.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);

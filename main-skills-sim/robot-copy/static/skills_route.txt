@@ -1,9 +1,11 @@
 # Skills route for VEX team 47874R, Robot One, on the V5 Override field. This is route 22.
 #
-# This file is the Skills run written as text, one step per line. It is used twice:
-#   - the robot: `own_skills_routine` in src/main.cpp (routine 6) is these steps as C++, one robot action
-#     per step. Routine 5 reads this file itself (src/autonomous/skills_route.cpp)
-#   - the simulator: plays this file as "Route 22 (robot code)"
+# This file is the Skills run written as text, one step per line. Its canonical copy is
+# skills-route-22.auton.json, which is what the robot and the simulator run:
+#   - the robot: routine 5 in src/main.cpp loads static/skills-route-22.auton.json and runs its command
+#     steps through the handlers in register_route_commands() (src/main.cpp)
+#   - the simulator: plays skills-route-22.auton.json as "Route 22 (robot code)"
+# This text file is kept as the readable description of the run.
 #
 # In the simulator it scores 88 points in about 57.0 s. IT IS NOT TUNED ON THE REAL ROBOT: every number
 # below was tuned in the simulator. Expect to re-tune distances and lift heights on the real field, one
@@ -46,9 +48,10 @@
 #   wait_load MAX [MIN]     stand at the Loader until the load is inside the intake (the intake motor works
 #                            harder as it goes through), for no less than MIN ms and no more than MAX ms
 #   intake in|out|stop       front intake motor
-#   toggle [QUARTERS]        intake.toggle(robot::skills_toggle_direction, QUARTERS): that many quarter-turns
-#                            of the flippers in one move (1 unless given; 4 is one full turn). The direction
-#                            is one number in include/robot/intake.hpp
+#   toggle [QUARTERS]        turn the flippers until the color sensor sees the target color, up to QUARTERS
+#                            quarter-turns (4 unless given; 4 is one full turn). The color is sampled while
+#                            the flippers move and confirmed at rest before the next step. The speed and
+#                            the target color are in include/robot/intake.hpp and src/main.cpp
 #   rollers in|out|stop      claw rollers
 #   rollers hold SPEED       keep the rollers turning in at SPEED (start_persistent_intake)
 #   rollers release          stop_persistent_intake
