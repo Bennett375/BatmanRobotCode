@@ -13,7 +13,7 @@ class RGB;
 namespace robot {
 
 /** Motor degrees the intake turns for one quarter-turn of the toggle. */
-inline constexpr double toggle_quarter_degrees = 90.0 * 3.5;
+inline constexpr double toggle_quarter_degrees = 90.0 * 2.0;
 
 /** Motor command (1-127) used for autonomous toggles. Lower is slower. */
 inline constexpr double toggle_speed = 60.0;
