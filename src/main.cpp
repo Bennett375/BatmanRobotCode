@@ -48,7 +48,7 @@ ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
 
 
-inline constexpr int robot_one_routine_number = 7;
+inline constexpr int robot_one_routine_number = 8;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -1085,6 +1085,9 @@ void initialize() {
             break;
         case 7:
             routine = drive_turn_routine;
+            break;
+        case 8:
+            routine = toggle;
             break;
         default:
             routine = blank_routine;
