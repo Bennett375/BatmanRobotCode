@@ -227,10 +227,10 @@ export async function loadRoute(url = ROUTE_URL) {
 }
 
 // The route file uses the frame of the robot code (include/localization/field_config.hpp): origin at the centre of
-// the field, heading counter-clockwise in degrees. The reference code starts against the "+x edge" facing it, and
-// in a Skills Match that edge is the wall beside the red Alliance Station, which is x = 0 in the simulator's
-// drawing frame. So the two frames differ by a half turn about the field centre.
+// the field, heading counter-clockwise in degrees, the red Alliance Station's wall at x = -72 (the robot starts at
+// x = -59.95 facing it, heading 180). The simulator's drawing frame has that wall at x = 0 and the same axes, so the
+// route frame is the drawing frame moved to the field centre.
 export function routeToField(x, y, headingDeg) {
-  const h = (headingDeg * Math.PI) / 180 + Math.PI;                 // half a turn, then wrapped to -pi..pi
-  return { x: FIELD.centre - x, y: FIELD.centre - y, heading: Math.atan2(Math.sin(h), Math.cos(h)) };
+  const h = (headingDeg * Math.PI) / 180;                           // wrapped to -pi..pi
+  return { x: FIELD.centre + x, y: FIELD.centre + y, heading: Math.atan2(Math.sin(h), Math.cos(h)) };
 }

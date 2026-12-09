@@ -16,10 +16,13 @@ import { scoreSkills } from './scoring.js';
 import { loadRoute, parseRoute, routeToField, ROUTE_URL, ROUTES, loadUserRoutes } from './route.js';
 import { initRouteEditor } from './route-editor.js';
 import { initRobotLink } from './robot-link.js';
+import { initTuning } from './tuning.js';
 import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
+  { v: 'v0.76', date: '8 Dec 2026', notes: 'Route coordinates flipped to match the field: the red Alliance Station's wall is at x = -72, so the robot starts at x = -59.95 facing it (heading 180). Every route was turned half a turn about the field centre, so the robot drives exactly the same path. The odometry readout and the Real robot page use the new numbers.' },
+  { v: 'v0.75', date: '7 Dec 2026', notes: 'Tuning the real robot: the Skills robot code has a tuning mode (TUNING_MODE in src/main.cpp) with drive, turn, square, push-by-hand, spin-by-hand and sit-still tests picked on the controller. The Real robot page lists each result, takes what the field tiles show, and suggests the drive and turn PID numbers, the tracking wheel radius and the inertial sensor scale (imu_scale, new in the robot code). Results are saved to a file.' },
   { v: 'v0.74', date: '7 Dec 2026', notes: 'The real robot and the simulator together, in the desktop app: a new Real robot page connects through a USB cable to the VEX controller. The real robot shows as an orange outline with its path, its controller drives the simulated robot in Driver control, its Autonomous starts the route here, and each run is recorded, real and simulated side by side, and saved to a file.' },
   { v: 'v0.73', date: '7 Dec 2026', notes: 'Routes saved in the route editor are JSON files (NAME.auton.json, the batman.auton format Team Sim uses), in the app and in the browser. Routes saved as text before still open. A route can only be saved when every step is right.' },
   { v: 'v0.72', date: '3 Dec 2026', notes: 'Works without an internet connection. There is a desktop app too: Main Skills Sim.exe, in its own window. F11 fills the screen in the app.' },
@@ -1120,7 +1123,7 @@ function beginStep(step) {
     // the short way; SPEED is the most motor command the turn may use (127 unless given)
     case 'turn': { st.dir = a[1] === 'left' ? 1 : a[1] === 'right' ? -1 : 0; const f = a.indexOf('for'), s = a[st.dir ? 2 : 1];
       st.max = s !== undefined && s !== 'for' ? Number(s) : 127;
-      st.h = wrapPi(n[0] * Math.PI / 180 + Math.PI); st.limit = f >= 0 ? Number(a[f + 1]) / 1000 : LEM.timeout; break; }
+      st.h = routeToField(0, 0, n[0]).heading; st.limit = f >= 0 ? Number(a[f + 1]) / 1000 : LEM.timeout; break; }
     // setpose X Y [HEADING]: the program is told where it is - used once the robot has backed onto a Goal and
     // the aligner has put it in a known place. Only what the robot believes changes; the robot does not move.
     // seat GX GY [BEHIND]: the robot has backed onto the Goal at GX GY and the aligner holds that Goal's axis
@@ -1397,7 +1400,8 @@ window.addEventListener('resize', resize); resize();
 settings = initSettings({ scene, renderer, lights: { key, fill, hemi }, field, store, say,
   applyPixelRatio: (ratio) => { renderer.setPixelRatio(ratio); resize(); } });
 // Route menu, Edit mode (route-editor.js), and the routes saved from it (serve.ps1 keeps them in routes/mine).
-robotLink = initRobotLink({ scene, toScene, routeToField, pose, odo, auto, ROBOT, FIELD, say, store, toggleRoute,
+const tuning = initTuning({ say });
+robotLink = initRobotLink({ onTune: tuning.line, scene, toScene, routeToField, pose, odo, auto, ROBOT, FIELD, say, store, toggleRoute,
   startFree: () => { resetAll(); run.active = true; showRun(); showRouteButtons(); refreshStatus(); },
   routeLabel: () => routePick?.label ?? null, score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }).total });
 editor = initRouteEditor({ scene, camera, canvas, controls, auto, say, store, readRoute, toggleRoute, pickRoute, setView, placePage, routePick: () => routePick });
@@ -1436,7 +1440,7 @@ function showOdometry(dt) {
   el.hidden = !odoView.on; if (!odoView.on) return;
   const H = FIELD.insideWallToWall / 2, deg = (r) => { let d = r * 180 / Math.PI; while (d > 180) d -= 360; while (d <= -180) d += 360; return d; };
   const off = Math.hypot(odo.x - pose.x, odo.y - pose.y), offH = Math.abs(deg(odo.heading - pose.heading));
-  el.innerHTML = `<b>Odometry</b> x ${(H - odo.x).toFixed(1)} &nbsp;y ${(H - odo.y).toFixed(1)} &nbsp;heading ${deg(odo.heading - Math.PI).toFixed(1)}&deg; &nbsp;&middot;&nbsp; off by <b>${off.toFixed(2)} in</b>, ${offH.toFixed(1)}&deg; &nbsp;&middot;&nbsp; sideways not seen: ${(odo.blind ?? 0).toFixed(1)} in`;
+  el.innerHTML = `<b>Odometry</b> x ${(odo.x - H).toFixed(1)} &nbsp;y ${(odo.y - H).toFixed(1)} &nbsp;heading ${deg(odo.heading).toFixed(1)}&deg; &nbsp;&middot;&nbsp; off by <b>${off.toFixed(2)} in</b>, ${offH.toFixed(1)}&deg; &nbsp;&middot;&nbsp; sideways not seen: ${(odo.blind ?? 0).toFixed(1)} in`;
 }
 $('btn-odo')?.addEventListener('click', (e) => { odoView.on = !odoView.on; e.target.classList.toggle('on', odoView.on); });
 

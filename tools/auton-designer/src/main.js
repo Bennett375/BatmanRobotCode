@@ -14,7 +14,7 @@ import { makePin, makeCup } from './objects.js';
 import { FIELD, PIN_DIMS, CUP_DIMS, GOAL_DIMS, TOGGLE_DIMS, SKILLS_MATCH_LOADS, scoringObjects } from './field-data.js';
 import { ROBOT } from './robot-config.js';
 import { scoreSkills } from './scoring.js';
-import { loadRoute, parseRoute, routeToField, ROUTE_URL, ROUTES } from './route.js';
+import { loadRoute, parseRoute, routeToField, fieldToRoute, ROUTE_URL, ROUTES } from './route.js';
 import { exportRobotRoutine, parseRobotRoutine } from './routine-format.js';
 import { initSettings } from './settings.js';
 import { attachTests } from './skills-tests.js';
@@ -899,9 +899,9 @@ $('btn-reset').addEventListener('click', resetAll);
 const fieldInputs = ['field-x', 'field-y', 'field-h'].map((id) => $(id));
 function startFromRobot() {
   return {
-    x: FIELD.centre - pose.x,
-    y: FIELD.centre - pose.y,
-    headingDeg: (pose.heading - Math.PI) * 180 / Math.PI,
+    x: pose.x - FIELD.centre,
+    y: pose.y - FIELD.centre,
+    headingDeg: pose.heading * 180 / Math.PI,
   };
 }
 const fieldNumber = (input, fallback) => {
@@ -1270,7 +1270,7 @@ function beginStep(step) {
     case 'drive': { const B = bel(); st.h = B.heading; st.tx = B.x + n[0] * Math.cos(B.heading); st.ty = B.y + n[0] * Math.sin(B.heading);
       // for MS: the move's own time limit (a move meant to end against something), instead of LemLib's 10 s
       const f = a.indexOf('for'); st.limit = f >= 0 ? Number(a[f + 1]) / 1000 : LEM.timeout; st.max = a[1] && a[1] !== 'for' ? n[1] : 127; break; }
-    case 'turn': st.h = wrapPi(n[0] * Math.PI / 180 + Math.PI); st.limit = a[1] === 'for' ? n[2] / 1000 : LEM.timeout; break;
+    case 'turn': st.h = routeToField(0, 0, n[0]).heading; st.limit = a[1] === 'for' ? n[2] / 1000 : LEM.timeout; break;
     // setpose X Y [HEADING]: the program is told where it is - used once the robot has backed onto a Goal and
     // the aligner has put it in a known place. Only what the robot believes changes; the robot does not move.
     // seat GX GY [BEHIND]: the robot has backed onto the Goal at GX GY and the aligner holds that Goal's axis
@@ -2036,8 +2036,8 @@ const build = (() => {
         if (state.robotBackwards) heading = wrapPi(heading + Math.PI);
       }
       const field = sceneToField(fieldPt(waypoint.x, waypoint.y));
-      const robotPoint = routeToField(field.x, field.y, 0);
-      const robotHeading = wrapPi(heading - Math.PI) * deg;
+      const robotPoint = fieldToRoute(field.x, field.y, 0);
+      const robotHeading = wrapPi(heading) * deg;
       return {
         x: robotPoint.x,
         y: robotPoint.y,
@@ -2505,9 +2505,9 @@ const build = (() => {
       speed: routine.robotSpeed,
       headingMode: routine.robotHeadingsExplicit ? 'explicit' : 'automatic',
       waypoints: routine.waypoints.map((waypoint) => ({
-        x: FIELD.centre - waypoint.x,
-        y: FIELD.centre - waypoint.y,
-        headingDeg: ((wrapPi(waypoint.heading - Math.PI) * deg) % 360 + 360) % 360,
+        x: waypoint.x - FIELD.centre,
+        y: waypoint.y - FIELD.centre,
+        headingDeg: ((wrapPi(waypoint.heading) * deg) % 360 + 360) % 360,
       })),
       actions: (routine.robotActions || []).map((action) => ({
         point: action.point,
@@ -2756,7 +2756,7 @@ function showOdometry(dt) {
   el.hidden = !odoView.on; if (!odoView.on) return;
   const H = FIELD.insideWallToWall / 2, deg = (r) => { let d = r * 180 / Math.PI; while (d > 180) d -= 360; while (d <= -180) d += 360; return d; };
   const off = Math.hypot(odo.x - pose.x, odo.y - pose.y), offH = Math.abs(deg(odo.heading - pose.heading));
-  el.innerHTML = `<b>Odometry</b> x ${(H - odo.x).toFixed(1)} &nbsp;y ${(H - odo.y).toFixed(1)} &nbsp;heading ${deg(odo.heading - Math.PI).toFixed(1)}&deg; &nbsp;&middot;&nbsp; off by <b>${off.toFixed(2)} in</b>, ${offH.toFixed(1)}&deg; &nbsp;&middot;&nbsp; sideways not seen: ${(odo.blind ?? 0).toFixed(1)} in`;
+  el.innerHTML = `<b>Odometry</b> x ${(odo.x - H).toFixed(1)} &nbsp;y ${(odo.y - H).toFixed(1)} &nbsp;heading ${deg(odo.heading).toFixed(1)}&deg; &nbsp;&middot;&nbsp; off by <b>${off.toFixed(2)} in</b>, ${offH.toFixed(1)}&deg; &nbsp;&middot;&nbsp; sideways not seen: ${(odo.blind ?? 0).toFixed(1)} in`;
 }
 $('btn-odo')?.addEventListener('click', (e) => { odoView.on = !odoView.on; e.target.classList.toggle('on', odoView.on); });
 
@@ -2800,10 +2800,10 @@ function advance(realSeconds) {
   while (stepDebt >= SIM_STEP - 1e-9) { tick(SIM_STEP); stepDebt -= SIM_STEP; }
 }
 function getRunState() {
-  const toRoutineHeading = (heading) => wrapPi(heading - Math.PI) * 180 / Math.PI;
+  const toRoutineHeading = (heading) => wrapPi(heading) * 180 / Math.PI;
   const toRoutinePosition = (x, y) => ({
-    x: FIELD.centre - x,
-    y: FIELD.centre - y,
+    x: x - FIELD.centre,
+    y: y - FIELD.centre,
   });
   const position = {
     ...toRoutinePosition(pose.x, pose.y),

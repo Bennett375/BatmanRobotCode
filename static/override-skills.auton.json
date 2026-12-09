@@ -11,9 +11,9 @@
   "steps": [
     {
       "type": "pose",
-      "x": 24,
-      "y": 24,
-      "headingDeg": 90,
+      "x": -24,
+      "y": -24,
+      "headingDeg": 270,
       "speed": 90
     },
     {
@@ -24,9 +24,9 @@
     },
     {
       "type": "pose",
-      "x": 36,
-      "y": 48,
-      "headingDeg": 60,
+      "x": -36,
+      "y": -48,
+      "headingDeg": 240,
       "speed": 90
     },
     {
@@ -37,9 +37,9 @@
     },
     {
       "type": "pose",
-      "x": 60,
-      "y": 72,
-      "headingDeg": 30,
+      "x": -60,
+      "y": -72,
+      "headingDeg": 210,
       "speed": 90
     },
     {
@@ -50,9 +50,9 @@
     },
     {
       "type": "pose",
-      "x": 84,
-      "y": 96,
-      "headingDeg": 0,
+      "x": -84,
+      "y": -96,
+      "headingDeg": 180,
       "speed": 90
     }
   ]

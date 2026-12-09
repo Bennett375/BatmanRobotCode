@@ -1,22 +1,22 @@
 // Field setup: where the robot is put down on the field and which way it faces.
 //
 // The values use the routine frame, the same one .auton.json uses: inches from
-// the centre of the field, heading counter-clockwise from +X in degrees. The
-// simulator draws in a frame turned 180 degrees from that, so main.js runs the
-// numbers through routeToField() before anything is placed.
+// the centre of the field, heading counter-clockwise from +X in degrees, the
+// red Alliance Station's wall at x = -72. main.js runs the numbers through
+// routeToField() before anything is placed.
 
 export const START_STORAGE_KEY = 'field:start';
 
 // The field is 144 in square, so a start stays inside +-72.
 export const START_LIMIT = 72;
 
-// Where the robot goes down unless it is changed: on the +X wall, level with
-// the origin and facing out, which is also the first pose of
-// static/override-game.auton.json and the Skills start in the drawing frame.
+// Where the robot goes down unless it is changed: by the red wall (-X), level
+// with the origin and facing that wall, which is also the first pose of
+// static/override-game.auton.json and the Skills start.
 export const DEFAULT_START = Object.freeze({
-  x: 59.955,
+  x: -59.955,
   y: 0,
-  headingDeg: 0,
+  headingDeg: 180,
   useForRoutes: true,
 });
 

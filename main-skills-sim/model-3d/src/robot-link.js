@@ -8,8 +8,8 @@
 //   - starts the simulator's route when the robot's Autonomous starts, and a Free run when Driver Control starts;
 //   - records the real and the simulated robot side by side, ten pairs a second, and saves each run to a file
 //     (recordings\ beside the app, or Documents\Main Skills Sim\recordings).
-// Positions are compared in the route file's frame: inches from the field's centre, +x toward the red wall,
-// heading in degrees counter-clockwise with 0 facing the red wall. The simulator's own frame is turned into it
+// Positions are compared in the route file's frame: inches from the field's centre, the red wall at x = -72,
+// heading in degrees counter-clockwise with 180 facing the red wall. The simulator's own frame is moved into it
 // with fieldToRoute below (the reverse of routeToField in route.js).
 import * as THREE from 'three';
 
@@ -23,7 +23,7 @@ export function initRobotLink(d) {
   const $ = (id) => document.getElementById(id);
   const app = window.chrome?.webview;
   const wrap180 = (deg) => { let a = deg % 360; if (a > 180) a -= 360; if (a <= -180) a += 360; return a; };
-  const fieldToRoute = (p) => ({ x: d.FIELD.centre - p.x, y: d.FIELD.centre - p.y, h: wrap180((p.heading - Math.PI) * 180 / Math.PI) });
+  const fieldToRoute = (p) => ({ x: p.x - d.FIELD.centre, y: p.y - d.FIELD.centre, h: wrap180(p.heading * 180 / Math.PI) });
 
   const saved = (() => { try { return JSON.parse(d.store.get('robot:options') || '{}'); } catch { return {}; } })();
   const opt = { show: saved.show ?? true, drive: saved.drive ?? true, start: saved.start ?? true, record: saved.record ?? true };
@@ -62,6 +62,7 @@ export function initRobotLink(d) {
   }
 
   function onLine(text) {
+    if (text.startsWith('@tune')) { if (d.onTune?.(text)) return; }   // tuning results (tuning.js)
     const m = parse(text);
     if (!m) { state.log.push(text); if (state.log.length > 8) state.log.shift(); return; }
     if (m.hello) { if (state.code !== m.hello) { state.code = m.hello; } return; }
@@ -119,7 +120,7 @@ export function initRobotLink(d) {
       format: 'main-skills-sim.recording', version: 1, saved: new Date().toISOString(), started: s.toISOString(),
       robotCode: state.code, mode: r.mode, startedBy: r.auto ? 'the robot' : 'the Record button', route: r.route,
       simulatorPoints: d.score(), seconds: r.samples[r.samples.length - 1].t,
-      units: 'inches and degrees in the route file frame: origin at the field centre, +x toward the red wall, heading counter-clockwise, 0 facing the red wall',
+      units: 'inches and degrees in the route file frame: origin at the field centre, red wall at x = -72, heading counter-clockwise, 180 facing the red wall',
       columns: { t: 'seconds since the recording started (robot clock)', real: 'the real robot\'s odometry [x, y, heading]',
         sim: 'where the simulated robot really is [x, y, heading]', simOdometry: 'where the simulated robot believes it is [x, y, heading]',
         sticks: 'controller sticks [left Y, left X, right Y, right X], -127..127', buttons: 'L1 1, L2 2, R1 4, R2 8, Up 16, Down 32, Left 64, Right 128, X 256, B 512, Y 1024, A 2048' },

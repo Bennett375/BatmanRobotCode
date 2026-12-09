@@ -62,9 +62,9 @@ test('3D route playback uses the same point coordinates and action order', () =>
     ['turn', ['0']],
   ]);
   const start = routeToField(-10, 15, -180);
-  assert.equal(start.x, 70.205 - -10);
-  assert.equal(start.y, 70.205 - 15);
-  assert.equal(start.heading, 0);
+  assert.equal(start.x, 70.205 + -10);
+  assert.equal(start.y, 70.205 + 15);
+  assert.equal(Math.abs(start.heading), Math.PI);
 });
 
 test('invalid point speeds and out-of-range action indexes are rejected', () => {

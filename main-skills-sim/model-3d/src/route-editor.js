@@ -21,8 +21,8 @@ const fmt = (v) => (Math.round(v * 10) / 10).toFixed(1);                 // rout
 const rad = (deg) => (deg * Math.PI) / 180;
 const wrapDeg = (d) => { let a = d % 360; if (a > 180) a -= 360; if (a <= -180) a += 360; return a; };
 const C = FIELD.centre, HALF = FIELD.insideWallToWall / 2;
-// A point in the route file's frame (origin field centre, +x toward the red Alliance Station's wall) on the tiles.
-const onField = (x, y, h = 0.3) => new THREE.Vector3(-x, h, y);
+// A point in the route file's frame (origin field centre, red Alliance Station's wall at x = -72) on the tiles.
+const onField = (x, y, h = 0.3) => new THREE.Vector3(x, h, -y);
 const GOAL_BEHIND = 8.45;       // the aligner holds a Goal's axis this far behind the robot's centre (route grammar)
 
 // ---------- what each kind of step is, in plain words, and how its words map to boxes ----------
@@ -37,7 +37,7 @@ const none = { parse: () => ({}), build: () => [] };
 const KINDS = {
   start: { name: 'Start', what: 'Where the robot is put down, and which way it faces. Inches from the centre of the field; 0 degrees faces the red Alliance Station wall.',
     fields: [num('x', 'X (in)'), num('y', 'Y (in)'), num('h', 'Heading (degrees)')],
-    parse: (a) => ({ x: a[0] ?? '', y: a[1] ?? '', h: a[2] ?? '' }), build: (v) => [v.x, v.y, v.h], make: () => ['59.95', '0.0', '0.0'] },
+    parse: (a) => ({ x: a[0] ?? '', y: a[1] ?? '', h: a[2] ?? '' }), build: (v) => [v.x, v.y, v.h], make: () => ['-59.95', '0.0', '180.0'] },
   goto: { name: 'Drive to a point', what: 'Drives to a point on the field, turning toward it on the way. This is the dot you can drag.',
     fields: [num('x', 'X (in)'), num('y', 'Y (in)'), tick('back', 'Drive there in reverse'), opt('speed', 'Top speed (1 to 127)'), opt('within', 'Pass through: end this many inches short'), opt('for', 'Give up after (ms)')],
     parse: (a) => { const v = { x: a[0] ?? '', y: a[1] ?? '', back: false, speed: '', within: '', for: '' }; for (let i = 2; i < a.length; i++) { if (a[i] === 'back') v.back = true; else if (a[i] === 'within') v.within = a[++i] ?? ''; else if (a[i] === 'for') v.for = a[++i] ?? ''; else v.speed = a[i]; } return v; },
@@ -79,7 +79,7 @@ const KINDS = {
   seat: { name: 'Backed onto a Goal', what: 'Tells the robot it has just backed onto the Goal at this point, so it corrects where it believes it is.',
     fields: [num('x', 'Goal X (in)'), num('y', 'Goal Y (in)'), opt('behind', 'Goal sits this far behind the centre (in)')],
     parse: (a) => ({ x: a[0] ?? '', y: a[1] ?? '', behind: a[2] ?? '' }), build: (v) => [v.x, v.y, ...(has(v.behind) ? [v.behind] : [])],
-    make: (p) => { const bx = p.x - GOAL_BEHIND * Math.cos(rad(p.h)), by = p.y - GOAL_BEHIND * Math.sin(rad(p.h)); const g = GOALS.map((q) => ({ x: C - q.x, y: C - q.y })).sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0]; return [g.x.toFixed(2), g.y.toFixed(2)]; } },
+    make: (p) => { const bx = p.x - GOAL_BEHIND * Math.cos(rad(p.h)), by = p.y - GOAL_BEHIND * Math.sin(rad(p.h)); const g = GOALS.map((q) => ({ x: q.x - C, y: q.y - C })).sort((a, b) => Math.hypot(a.x - bx, a.y - by) - Math.hypot(b.x - bx, b.y - by))[0]; return [g.x.toFixed(2), g.y.toFixed(2)]; } },
   square: { name: 'Squared against a Toggle', what: 'Tells the robot it is pressed square against a Toggle, so it corrects the heading it believes it has.',
     fields: [num('h', 'Heading (degrees)')], ...one('h'), make: (p) => [fmt(p.h)] },
   setpose: { name: 'Set the believed position', what: 'Tells the robot outright where it is. Without a heading, the heading is kept.',
@@ -117,13 +117,13 @@ function snapToGrid(p) {
 // selected step, with the numbers of route 22 (the lift heights, claw angles, speeds and waits that score in the
 // simulator). What it adds are ordinary steps: every one can be changed, moved or deleted afterwards.
 const two = (v) => String(Math.round(v * 100) / 100);                       // a Goal's place: 47.1, 23.55
-const inRoute = (o) => ({ x: Math.round((C - o.x) * 100) / 100, y: Math.round((C - o.y) * 100) / 100 });
+const inRoute = (o) => ({ x: Math.round((o.x - C) * 100) / 100, y: Math.round((o.y - C) * 100) / 100 });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const nearest = (list, p) => list.slice().sort((a, b) => dist(a, p) - dist(b, p))[0];
 const facingAway = (p, from) => fmt(wrapDeg((Math.atan2(p.y - from.y, p.x - from.x) * 180) / Math.PI));    // back toward `from`
 const FIELD_GOALS = GOALS.map((g) => ({ ...inRoute(g), type: g.type }));
 const FIELD_TOGGLES = TOGGLES.map((t) => { const q = inRoute(t); return { ...q, h: Math.round((Math.atan2(q.y, q.x) * 180) / Math.PI) }; });
-const RED_LOADERS = LOADERS.filter((l) => l.color === 'red').map((l) => ({ x: HALF, y: Math.round((C - l.y) * 10) / 10 }));
+const RED_LOADERS = LOADERS.filter((l) => l.color === 'red').map((l) => ({ x: -HALF, y: Math.round((l.y - C) * 10) / 10 }));
 // A Cup standing on the tiles with a Pin in it, away from the walls: what the claw can pick up from behind.
 const FIELD_STACKS = scoringObjects('skills').filter((o) => o.kind === 'cup' && o.pin).map((o) => ({ ...inRoute(o), yellow: o.pin.every((c) => c === 'yellow'), pin: o.pin[0] === o.pin[1] ? o.pin[0] : o.pin.join(' and ') }))
   .filter((s) => Math.abs(s.x) < 60 && Math.abs(s.y) < 60);
@@ -183,7 +183,7 @@ const MOVES = {
 function loaderMove(p, what) {
   const l = nearest(RED_LOADERS, p), y = fmt(l.y);
   return { title: `match load (${what === 'pin' ? 'a Pin only' : 'a Pin with its Cup'}): to the point in front of the Loader, turn to face it, in under the tube, wait for the load, back out`,
-    steps: [`load ${what}`, 'lift 0 nowait', 'claw 0 nowait', `goto 55.0 ${y} for 3000`, 'turn 0.0 for 2000', 'lift wait', 'claw wait', 'intake in', 'rollers in', 'drive 7 60 for 1300', 'wait_load 3600 2000', 'intake stop', 'rollers hold 30', `goto 54.0 ${y} back for 2500`] };
+    steps: [`load ${what}`, 'lift 0 nowait', 'claw 0 nowait', `goto -55.0 ${y} for 3000`, 'turn 180.0 for 2000', 'lift wait', 'claw wait', 'intake in', 'rollers in', 'drive 7 60 for 1300', 'wait_load 3600 2000', 'intake stop', 'rollers hold 30', `goto -54.0 ${y} back for 2500`] };
 }
 // A section comment above a step ("# --- match load 1: ..."), shortened, to head that stretch of the step list.
 function sectionTitle(s) {
@@ -194,7 +194,7 @@ function sectionTitle(s) {
 // Where the robot is planned to be after each step, in the route file's frame. This is the plan, not a
 // simulation: a set-distance drive is taken to finish, even one written to end against a wall or a Goal.
 function plan(steps) {
-  const out = []; let p = { x: 59.95, y: 0, h: 0 };
+  const out = []; let p = { x: -59.95, y: 0, h: 180 };
   for (const s of steps) {
     const a = s.args.map(Number); let q = { ...p };
     if (s.command === 'start') q = { x: a[0], y: a[1], h: a[2] };
@@ -253,7 +253,7 @@ export function initRouteEditor(deps) {
     });
     const s = ed.steps[ed.sel], p = poses[ed.sel], mine = ed.dots.find((d) => d.i === ed.sel);
     selRing.visible = !!mine; if (mine) selRing.position.copy(mine.mesh.position).setY(0.36);
-    ghost.visible = !!(s && p); if (p) { ghost.position.copy(onField(p.x, p.y, 0.32)); ghost.rotation.set(0, rad(p.h) + Math.PI, 0); }
+    ghost.visible = !!(s && p); if (p) { ghost.position.copy(onField(p.x, p.y, 0.32)); ghost.rotation.set(0, rad(p.h), 0); }
   }
 
   // ---------- the working copy ----------
@@ -341,7 +341,7 @@ export function initRouteEditor(deps) {
   $('edit-list').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) select([...li.parentNode.children].indexOf(li)); });
   function insertAfter(step) { remember(); ed.steps.splice(ed.sel + 1, 0, step); ed.sel += 1; changed(); drawForm(); }
   function addStep(command, args) {
-    const at = plan(ed.steps)[ed.sel] ?? { x: 59.95, y: 0, h: 0 };
+    const at = plan(ed.steps)[ed.sel] ?? { x: -59.95, y: 0, h: 180 };
     insertAfter({ command, args: (args ?? KINDS[command].make(at)).map(String), comment: '', lead: [] });
   }
   for (const k of ADDABLE) $('edit-kind').add(new Option(KINDS[k].name, k));
@@ -372,7 +372,7 @@ export function initRouteEditor(deps) {
 
   // ---------- ready-made moves ----------
   for (const [k, m] of Object.entries(MOVES)) $('edit-move').add(new Option(m.name, k));
-  const plannedHere = () => plan(ed.steps)[ed.sel] ?? { x: 59.95, y: 0, h: 0 };
+  const plannedHere = () => plan(ed.steps)[ed.sel] ?? { x: -59.95, y: 0, h: 180 };
   // The move's own choice (which Goal), listed from where the robot is planned to be at the selected step.
   function showMove() {
     const move = MOVES[$('edit-move').value], box = $('edit-move-target'), kept = box.value;
@@ -399,7 +399,7 @@ export function initRouteEditor(deps) {
     const r = canvas.getBoundingClientRect(); ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera); const hit = ray.ray.intersectPlane(ground, new THREE.Vector3());
     if (!hit) return null;
-    const lim = HALF - 1; return { x: Math.max(-lim, Math.min(lim, -hit.x)), y: Math.max(-lim, Math.min(lim, hit.z)) };
+    const lim = HALF - 1; return { x: Math.max(-lim, Math.min(lim, hit.x)), y: Math.max(-lim, Math.min(lim, -hit.z)) };
   }
   // The point as it is written into a step: on the tile grid where it is near it and Snap is lit (Alt held = not).
   const written = (p, e) => (ed.snap && !e.altKey ? snapToGrid(p) : { x: fmt(p.x), y: fmt(p.y), on: '' });
@@ -466,7 +466,7 @@ export function initRouteEditor(deps) {
     if (auto.active) { say('Stop the run before starting a new route.', 4); return; }
     if (!mayDiscard('new', 'start a new route')) return;
     if (!ed.on) { await setMode(true); if (!ed.on) return; if (!mayDiscard('new', 'start a new route')) return; }
-    setSteps(parseDraft('start 59.95 0.0 0.0\nrollers hold 30   # keeps hold of the Preload'), { sourceId: null, sourceLabel: 'a new route', name: freeName(), sel: 1 });
+    setSteps(parseDraft('start -59.95 0.0 180.0\nrollers hold 30   # keeps hold of the Preload'), { sourceId: null, sourceLabel: 'a new route', name: freeName(), sel: 1 });
     setAddByClick(true, true);
     say('<b>New route.</b> The robot starts in Red 1 with the Preload. Click the tiles to add points (they jump to the white crosses), or add a ready-made move. Play tries it; Save puts it in the menu.', 12);
   }

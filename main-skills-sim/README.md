@@ -171,6 +171,29 @@ degrees in the route file's frame. The page also shows the robot's other output,
 
 The browser version has no robot link: browsers cannot read the USB port without a helper program.
 
+### Tuning the real robot
+
+The Skills robot code has a tuning mode. Set `TUNING_MODE` to 1 at the top of `src/main.cpp` and upload; Driver
+control then runs short tests instead of the normal controls (`include/robot/tuning.hpp`). Set it back to 0 for
+matches. On the controller, Left and Right pick a test, Up and Down the speed, A starts it and B stops it. The sticks
+drive the robot between tests.
+
+| Test | What it checks |
+|---|---|
+| Drive 24 / 48 in, Back 24 / 48 in | The drive PID: does it stop on the distance, and does it go past it |
+| Turn L 90, R 90, L 180, R 45 | The turn PID, the same way |
+| Square 48 in | Everything together: four sides and four left turns should end where it started |
+| Push 2 tiles | Push the robot 48 in by hand: is the tracking wheel radius right |
+| Spin 5 turns | Turn the robot five times by hand, lined up on a tile seam: is the inertial sensor right |
+| Sit still 10 s | Drift while nothing moves |
+
+The drive and turn tests use the same calls and limits as the route's `drive` and `turn` steps. Each result shows
+under **Tuning** on the Real robot page with what the robot measured. Mark the robot's edge on the tiles with tape
+before and after, measure how far it really went (a tile is 24 in) and type it under *Tiles say*. The page
+suggests what to change: `linear_kP`, `linear_kD`, `angular_kP`, `angular_kD`, `tracking_wheel_radius` and `imu_scale`, all near
+the top of `src/main.cpp`. Change one number at a time and run each test three times. The results and the
+suggestions are saved to `recordings/DATE-tuning.json`.
+
 ## What is in the folder
 
 | Path | |

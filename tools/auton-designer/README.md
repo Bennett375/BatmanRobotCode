@@ -133,7 +133,7 @@ The **Field** page sets where the robot is put down, for free runs and for route
 - **Quarter turns** — the same pose against each wall, 90 degrees apart about the
   field centre, which is how the robot's quadrant start poses relate. **Use
   robot pose** copies where the robot stands now; **Default start** returns to
-  the +X wall placement.
+  the red wall placement (-59.955, 0, heading 180).
 - **Routes start here** — when ticked, a routine's own start line places the
   robot at this spot instead of where the routine says.
 

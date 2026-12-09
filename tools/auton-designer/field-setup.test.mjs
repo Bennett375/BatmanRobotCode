@@ -52,12 +52,12 @@ test('a start is clamped to the field and always has a heading in range', () => 
 });
 
 test('the default start is the first pose of the game routine, in the drawing frame', () => {
-  // routeToField() in route.js maps this back: x 59.955, y 0, heading 0 becomes
-  // x 10.25, y 70.205, heading PI once the drawing frame's half turn is applied.
+  // routeToField() in route.js maps this to the drawing frame: x -59.955, y 0, heading 180 becomes
+  // x 10.25, y 70.205, heading PI (the drawing frame is the routine frame moved to the corner).
   const centre = 70.205;
-  close(centre - DEFAULT_START.x, 10.25, 1e-6);
-  close(centre - DEFAULT_START.y, 70.205, 1e-6);
-  assert.equal(DEFAULT_START.headingDeg, 0);
+  close(centre + DEFAULT_START.x, 10.25, 1e-6);
+  close(centre + DEFAULT_START.y, 70.205, 1e-6);
+  assert.equal(DEFAULT_START.headingDeg, 180);
 });
 
 test('a quarter turn is a rotation about the field centre, heading included', () => {

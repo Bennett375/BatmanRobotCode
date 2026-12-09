@@ -175,13 +175,20 @@ export async function loadRoute(url = ROUTE_URL) {
   return parseRoute(await response.text());
 }
 
-// Robot routines use a centred field frame; the simulator's drawing frame starts
-// at the inside lower-left corner and is rotated 180 degrees from the robot frame.
+// Robot routines use a centred field frame with the red Alliance Station's wall at x = -72 (the robot starts at
+// x = -59.955 facing it, heading 180). The simulator's drawing frame starts at the inside lower-left corner, by the
+// red wall, with the same axes, so the routine frame is the drawing frame moved to the field centre.
 export function routeToField(x, y, headingDeg) {
-  const heading = (headingDeg * Math.PI) / 180 + Math.PI;
+  const heading = (headingDeg * Math.PI) / 180;
   return {
-    x: FIELD.centre - x,
-    y: FIELD.centre - y,
+    x: FIELD.centre + x,
+    y: FIELD.centre + y,
     heading: Math.atan2(Math.sin(heading), Math.cos(heading)),
   };
+}
+
+// The reverse: a drawing-frame pose (heading in radians) to the routine frame (heading in degrees, -180..180].
+export function fieldToRoute(x, y, heading = 0) {
+  const h = Math.atan2(Math.sin(heading), Math.cos(heading)) * 180 / Math.PI;
+  return { x: x - FIELD.centre, y: y - FIELD.centre, headingDeg: h === -180 ? 180 : h };
 }

@@ -129,6 +129,12 @@
 
   #status { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); color:var(--dim); font-size:15px; text-align:center; }
   #odo-hud { position:fixed; left:calc(var(--rail-w) + 12px); bottom:12px; z-index:4; pointer-events:none; background:rgba(12,14,18,.84); border:1px solid #2a3140; border-left:3px solid #39d0ff; border-radius:8px; padding:6px 10px; font-size:12px; color:#cfd6e4; font-variant-numeric:tabular-nums; }
+  #tu-results { width:100%; font-size:11px; }
+  #tu-results input { width:56px; }
+  #tu-results td { padding:3px 4px; vertical-align:top; overflow-wrap:anywhere; }
+  #tu-results th { text-align:left; color:#aab3c2; font-weight:normal; }
+  #tu-suggest { margin:4px 0; padding-left:18px; font-size:12px; }
+  #tu-suggest li { margin-bottom:4px; }
   #rl-log { margin:0; max-height:120px; overflow:auto; font-size:11px; white-space:pre-wrap; color:#aab3c2; background:rgba(0,0,0,.25); border-radius:6px; padding:6px; }
   #odo-hud b { color:#fff; } body.clean #odo-hud { display:none; }
   body.clean #bar, body.clean #status-line, body.clean .page, body.clean #rail { display:none !important; }
@@ -406,6 +412,18 @@
       </div>
       <div class="sub">Now</div>
       <table id="rl-now"></table>
+      <div class="sub">Tuning</div>
+      <div id="tu-setup" class="note"></div>
+      <div id="tu-running" class="note"></div>
+      <table id="tu-results"></table>
+      <ul id="tu-suggest"></ul>
+      <div id="tu-file" class="note"></div>
+      <div class="grid"><button id="tu-clear" title="Start a new list of tuning results (the saved file is kept)">New list</button></div>
+      <div class="note">In the robot code set <code>TUNING_MODE</code> to 1 at the top of src/main.cpp and upload; Driver control
+        then runs the tests instead of the normal controls. On the controller: Left/Right pick a test, Up/Down the speed, A starts
+        it, B stops it. Mark the robot's edge on the tiles with tape before and after a test, measure how far it really went
+        (a tile is 24 in) and type it under <i>Tiles say</i>, or take a photo. Change one number at a time and run each test
+        three times. Set <code>TUNING_MODE</code> back to 0 for matches.</div>
       <div class="sub">Recording</div>
       <div id="rl-rec" class="note">Nothing recorded yet.</div>
       <div class="grid"><button id="rl-rec-btn">Start recording</button></div>

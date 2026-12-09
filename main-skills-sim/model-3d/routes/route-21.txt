@@ -7,7 +7,7 @@
 # --- start: Red 1, square to the red Alliance Station's wall, nose toward the Toggle, Preload in the claw.
 #     The flippers are parked upright and nothing touches the Toggle - nothing may touch it at the start -
 #     and the top end of the red ramp touches the inside of the wall. Robot centre 10.25 in from the wall.
-start 59.95 0.0 0.0
+start -59.95 0.0 180.0
 rollers hold 30
 
 # --- Toggle to red: press against it, which squares the robot to the wall and turns nothing (driving into
@@ -20,21 +20,21 @@ drive 6 70 for 350
 drive 6 70 for 350
 drive 6 70 for 350
 wait 100
-square 0.0
+square 180.0
 toggle
 toggle
 toggle
 toggle
-goto 56.2 0.0 back for 2500
+goto -56.2 0.0 back for 2500
 
 # --- Preload onto the red Alliance Goal from its north side: claw up, line up square behind the Goal,
 #     back on until the aligner stops the robot, let go
 claw up
-goto 47.1 6.5 back for 3000
-turn -90.0 for 2000
-goto 47.1 23.55 back 45 within 10.5 for 1300
+goto -47.1 -6.5 back for 3000
+turn 90.0 for 2000
+goto -47.1 -23.55 back 45 within 10.5 for 1300
 drive -3.5 45 for 600
-seat 47.1 23.55
+seat -47.1 -23.55
 rollers release
 rollers out_for 127 150
 wait 100
@@ -43,31 +43,31 @@ wait 100
 #     while turning the back of the robot to the stack the lift goes to 200 and the claw to its highest
 #     angle. Reverse until the claw is over the stack, rollers in, claw down to 90, lift down. Then back
 #     the way it came with the lift already rising, and onto the Goal
-goto 48.0 8.1 70 for 2500
+goto -48.0 -8.1 70 for 2500
 claw 117.5 nowait
 lift 200 nowait
-turn -30.5 for 2000
+turn 149.5 for 2000
 lift wait
 claw wait
-goto 29.7 20.1 back 60 for 2500
+goto -29.7 -20.1 back 60 for 2500
 rollers in
 claw 90
 lift 0
 wait 120
 rollers hold 30
 lift 399 nowait
-goto 48.3 8.3 70 for 2500
-turn -90.0 for 2000
+goto -48.3 -8.3 70 for 2500
+turn 90.0 for 2000
 lift wait
-goto 47.1 23.55 back 45 within 10.5 for 1300
+goto -47.1 -23.55 back 45 within 10.5 for 1300
 drive -3.5 45 for 600
-seat 47.1 23.55
+seat -47.1 -23.55
 rollers release
 rollers out
 lift 495
 wait 100
 rollers stop
-goto 48.0 8.1 70 for 2500
+goto -48.0 -8.1 70 for 2500
 
 # --- second tape-line stack (south of the Goal), with the claw, on the way to the Loader: reverse down the
 #     lane between the Goal and the red wall, turn the back to the stack, reverse over it, pick it up; then
@@ -75,38 +75,38 @@ goto 48.0 8.1 70 for 2500
 #     than 90 degrees, and the robot ends having turned half a circle the same way round as it will turn back.
 lift 200 nowait
 claw 117.5 nowait
-turn -163.0 for 2000
-goto 52.5 9.5 back within 3 for 2500
-goto 57.0 34.7 back within 3 for 2500
+turn 17.0 for 2000
+goto -52.5 -9.5 back within 3 for 2500
+goto -57.0 -34.7 back within 3 for 2500
 lift wait
 claw wait
-goto 51.3 41.2 back 50 for 2500
+goto -51.3 -41.2 back 50 for 2500
 rollers in
 claw 90
 lift 0
 wait 120
 rollers hold 30
 lift 833 nowait
-goto 46.8 38.8 back for 3000
-turn 90.0 for 2000
+goto -46.8 -38.8 back for 3000
+turn -90.0 for 2000
 lift wait
-goto 47.1 23.55 back 45 within 10.5 for 1300
+goto -47.1 -23.55 back 45 within 10.5 for 1300
 drive -3.5 45 for 600
-seat 47.1 23.55
+seat -47.1 -23.55
 rollers release
 rollers out
 lift 931
 wait 100
 rollers stop
-goto 47.1 40.0 80 for 2500
+goto -47.1 -40.0 80 for 2500
 # --- match load 1: the lift and claw come down on the way; curve in to the lower red Loader through a
 #     pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw
 #     up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go
 lift 0 nowait
 claw 0 nowait
-goto 48.2 55.2 within 5 for 3000
-goto 55.0 58.3 for 3000
-turn 0.0 for 2000
+goto -48.2 -55.2 within 5 for 3000
+goto -55.0 -58.3 for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
 intake in
@@ -117,32 +117,32 @@ wall front log
 wall left log
 intake stop
 rollers hold 30
-goto 53.6 58.7 back for 2500
-goto 50.6 51.5 back within 3 for 3000
+goto -53.6 -58.7 back for 2500
+goto -50.6 -51.5 back within 3 for 3000
 claw up
 lift 1268 nowait
-goto 46.6 42.0 back for 3000
-turn 90.0 for 2000
+goto -46.6 -42.0 back for 3000
+turn -90.0 for 2000
 lift wait
 claw wait
-goto 47.1 23.55 back 50 within 10.5 for 1500
+goto -47.1 -23.55 back 50 within 10.5 for 1500
 drive -3.5 45 for 600
-seat 47.1 23.55
+seat -47.1 -23.55
 rollers release
 rollers out
 lift 1366
 wait 100
 rollers stop
-goto 47.1 40.0 80 for 2500
+goto -47.1 -40.0 80 for 2500
 
 # --- match load 2: the lift and claw come down on the way; curve in to the lower red Loader through a
 #     pass-through point, square up, straight in under the raised tube, wait for the load. Back out, claw
 #     up and lift part-way up while lining up south of the Goal; finish the lift, back on, let go
 lift 0 nowait
 claw 0 nowait
-goto 48.2 55.2 within 5 for 3000
-goto 55.0 58.3 for 3000
-turn 0.0 for 2000
+goto -48.2 -55.2 within 5 for 3000
+goto -55.0 -58.3 for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
 intake in
@@ -153,23 +153,23 @@ wall front log
 wall left log
 intake stop
 rollers hold 30
-goto 53.6 58.7 back for 2500
-goto 50.6 51.5 back within 3 for 3000
+goto -53.6 -58.7 back for 2500
+goto -50.6 -51.5 back within 3 for 3000
 claw up
 lift 1704 nowait
-goto 46.6 42.0 back for 3000
-turn 90.0 for 2000
+goto -46.6 -42.0 back for 3000
+turn -90.0 for 2000
 lift wait
 claw wait
-goto 47.1 23.55 back 50 within 10.5 for 1500
+goto -47.1 -23.55 back 50 within 10.5 for 1500
 drive -3.5 45 for 600
-seat 47.1 23.55
+seat -47.1 -23.55
 rollers release
 rollers out
 lift 1801
 wait 100
 rollers stop
-goto 47.1 40.0 80 for 2500
+goto -47.1 -40.0 80 for 2500
 
 # --- now the second red Alliance Goal (the one toward the audience wall). The first holds five Pins, which
 #     is as tall as a stack is to go. A Goal can only be started by a Pin with no Cup under it, so the drive
@@ -178,9 +178,9 @@ goto 47.1 40.0 80 for 2500
 load pin
 lift 0 nowait
 claw 0 nowait
-goto 48.2 55.2 within 5 for 3000
-goto 55.0 58.3 for 3000
-turn 0.0 for 2000
+goto -48.2 -55.2 within 5 for 3000
+goto -55.0 -58.3 for 3000
+turn 180.0 for 2000
 claw wait
 intake in
 rollers in
@@ -191,28 +191,28 @@ wall front log
 wall left log
 intake stop
 rollers hold 30
-goto 53.6 58.7 back for 2500
-goto 44.0 51.3 back within 3 for 3000
+goto -53.6 -58.7 back for 2500
+goto -44.0 -51.3 back within 3 for 3000
 claw up
-goto 38.7 47.1 back for 3000
-turn 0.0 for 2000
+goto -38.7 -47.1 back for 3000
+turn 180.0 for 2000
 claw wait
-goto 23.55 47.1 back 45 within 10.5 for 1400
+goto -23.55 -47.1 back 45 within 10.5 for 1400
 drive -3.5 45 for 600
-seat 23.55 47.1
+seat -23.55 -47.1
 rollers release
 rollers out_for 127 150
 wait 100
-goto 39.9 48.8 80 for 2500
+goto -39.9 -48.8 80 for 2500
 
 # --- second Goal, Pin 2: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal
 #     with the lift rising, square up, back on, let go
 load both
 lift 0 nowait
 claw 0 nowait
-goto 48.2 56.7 within 5 for 3000
-goto 55.0 57.9 for 3000
-turn 0.0 for 2000
+goto -48.2 -56.7 within 5 for 3000
+goto -55.0 -57.9 for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
 intake in
@@ -223,31 +223,31 @@ wall front log
 wall left log
 intake stop
 rollers hold 30
-goto 53.2 58.7 back for 2500
-goto 46.0 52.9 back within 3 for 3000
+goto -53.2 -58.7 back for 2500
+goto -46.0 -52.9 back within 3 for 3000
 claw up
 lift 399 nowait
-goto 38.7 47.1 back for 3000
-turn 0.0 for 2000
+goto -38.7 -47.1 back for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
-goto 23.55 47.1 back 45 within 10.5 for 1400
+goto -23.55 -47.1 back 45 within 10.5 for 1400
 drive -3.5 45 for 600
-seat 23.55 47.1
+seat -23.55 -47.1
 rollers release
 rollers out
 lift 495
 wait 100
 rollers stop
-goto 39.9 48.8 80 for 2500
+goto -39.9 -48.8 80 for 2500
 
 # --- second Goal, Pin 3: a Pin with its Cup again. Curve back in to the Loader, load, reverse to the Goal
 #     with the lift rising, square up, back on, let go
 lift 0 nowait
 claw 0 nowait
-goto 48.2 56.7 within 5 for 3000
-goto 55.0 57.9 for 3000
-turn 0.0 for 2000
+goto -48.2 -56.7 within 5 for 3000
+goto -55.0 -57.9 for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
 intake in
@@ -258,34 +258,34 @@ wall front log
 wall left log
 intake stop
 rollers hold 30
-goto 53.2 58.7 back for 2500
-goto 46.0 52.9 back within 3 for 3000
+goto -53.2 -58.7 back for 2500
+goto -46.0 -52.9 back within 3 for 3000
 claw up
 lift 833 nowait
-goto 38.7 47.1 back for 3000
-turn 0.0 for 2000
+goto -38.7 -47.1 back for 3000
+turn 180.0 for 2000
 lift wait
 claw wait
-goto 23.55 47.1 back 45 within 10.5 for 1400
+goto -23.55 -47.1 back 45 within 10.5 for 1400
 drive -3.5 45 for 600
-seat 23.55 47.1
+seat -23.55 -47.1
 rollers release
 rollers out
 lift 931
 wait 100
 rollers stop
-goto 39.9 48.8 80 for 2500
+goto -39.9 -48.8 80 for 2500
 
 # --- the audience-side Toggle, so the yellow halves on the second Goal count: lift down on the way, round
 #     the field side of that Goal (the lane between it and the wall is only as wide as the robot, and the
 #     wall stack stands in it), turn to face the Toggle, drive into it (aimed about 2 in past contact, so the
 #     move ends on its time limit) and spin the flippers one full turn while pressed against it
 lift 0 nowait
-turn -134.0 for 2000
-goto 28.2 31.2 within 5 for 3000
-goto 10.2 39.2 within 5 for 3000
-goto 0.0 53.2 for 3000
-turn 90.0 for 2000
+turn 46.0 for 2000
+goto -28.2 -31.2 within 5 for 3000
+goto -10.2 -39.2 within 5 for 3000
+goto 0.0 -53.2 for 3000
+turn -90.0 for 2000
 drive 12 70 for 650
 toggle
 toggle
@@ -293,4 +293,4 @@ toggle
 toggle
 
 # --- finish in the Midfield: straight back from the Toggle, which is the shortest way in
-goto 0.1 27.0 back for 2500
+goto -0.1 -27.0 back for 2500

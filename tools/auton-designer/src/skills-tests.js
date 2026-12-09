@@ -131,10 +131,10 @@ export function attachTests(sim) {
     collisions() {
       if (state.running || sim.tests.collision?.running) return 'busy';
       const mk = (text) => { const w = text.split(/\s+/); return { command: w[0], args: w.slice(1), text, line: 0 }; };
-      const plan = ['start 59.75 0.0 0.0', 'intake in', 'rollers in', 'drive -6 for 2000', 'turn 147 for 2000', 'goto 23.5 23.5 for 4000', 'goto 0.0 23.5 for 4000',
-        'goto -20.0 23.5 for 4000', 'turn 90 for 2000', 'goto -20.0 62.0 for 4000', 'drive -10 for 2000', 'turn 0 for 2000', 'goto 23.5 60.0 for 5000', 'turn 90 for 2000',
-        'drive 12 for 2000', 'drive -8 for 2000', 'intake stop', 'turn -90 for 3000', 'turn 90 for 3000', 'goto 47.1 40.0 back for 5000', 'claw 0', 'goto 40.0 0.0 back for 5000',
-        'turn 0 for 3000', 'drive 30 for 3000'];
+      const plan = ['start -59.75 0.0 180.0', 'intake in', 'rollers in', 'drive -6 for 2000', 'turn -33 for 2000', 'goto -23.5 -23.5 for 4000', 'goto 0.0 -23.5 for 4000',
+        'goto 20.0 -23.5 for 4000', 'turn -90 for 2000', 'goto 20.0 -62.0 for 4000', 'drive -10 for 2000', 'turn 180 for 2000', 'goto -23.5 -60.0 for 5000', 'turn -90 for 2000',
+        'drive 12 for 2000', 'drive -8 for 2000', 'intake stop', 'turn 90 for 3000', 'turn -90 for 3000', 'goto -47.1 -40.0 back for 5000', 'claw 0', 'goto -40.0 0.0 back for 5000',
+        'turn 180 for 3000', 'drive 30 for 3000'];
       const A = sim.tests.collision = { running: true, done: false, frames: 0, maxSpeed: 0, worst: '', fast: 0, floor: 0, nan: 0, out: [], robotMax: 0, pops: sim.physics.pops, tippedOver: false };
       sim.route.steps.length = 0; for (const p of plan) sim.route.steps.push(mk(p));
       sim.startRoute();
