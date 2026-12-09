@@ -48,7 +48,7 @@ ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
 
 
-inline constexpr int robot_one_routine_number = 5;
+inline constexpr int robot_one_routine_number = 8;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -640,7 +640,8 @@ void intake_move(const Args& args) {
 void toggle(const Args& args) {
     const int quarters = static_cast<int>(number_or(args, 0, 4.0));
     const double budget =
-        std::max(1, quarters) * robot::toggle_quarter_degrees;
+        (quarters == 4) ? (8.0 * robot::toggle_quarter_degrees)
+                        : (std::max(1, quarters) * robot::toggle_quarter_degrees);
     if (!intake.toggle_to_color(color_sensor, target_toggle_color,
                                 robot::toggle_speed, budget, 10, 2,
                                 keep_toggle_engaged)) {
