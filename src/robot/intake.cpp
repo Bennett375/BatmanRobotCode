@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
+#include "gui/log.hpp"
 #include "hardware/color_sensor.hpp"
 #include "pros/rtos.hpp"
 
@@ -59,6 +61,9 @@ bool Intake::toggle_to_color(const hardware::ColorSensor& sensor,
   // falls back to a fixed spin budget instead of waiting on a reading that can
   // never arrive. The fallback is far smaller than the configured turn budget.
   const bool sensor_installed = sensor.is_installed();
+  if (!sensor_installed) {
+    debug::log::warn("toggle: color sensor not installed, running fallback");
+  }
   const double limit = sensor_installed
                            ? std::max(1.0, std::abs(max_degrees))
                            : std::max(1.0, toggle_quarter_degrees *
@@ -103,7 +108,10 @@ bool Intake::toggle_to_color(const hardware::ColorSensor& sensor,
 
   // A blind fallback turn cannot be confirmed, but once its budget is used the
   // move is complete, so report success instead of retrying the fallback spin.
-  if (!sensor_installed) return true;
+  if (!sensor_installed) {
+    debug::log::warn("toggle: fallback spin complete");
+    return true;
+  }
   return sensor.get_color() == target;
 }
 
