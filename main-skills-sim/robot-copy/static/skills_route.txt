@@ -48,9 +48,10 @@
 #   wait_load MAX [MIN]     stand at the Loader until the load is inside the intake (the intake motor works
 #                            harder as it goes through), for no less than MIN ms and no more than MAX ms
 #   intake in|out|stop       front intake motor
-#   toggle [QUARTERS]        intake.toggle(robot::skills_toggle_direction, QUARTERS): that many quarter-turns
-#                            of the flippers in one move (1 unless given; 4 is one full turn). The direction
-#                            is one number in include/robot/intake.hpp
+#   toggle [QUARTERS]        turn the flippers until the color sensor sees the target color, up to QUARTERS
+#                            quarter-turns (4 unless given; 4 is one full turn). The color is sampled while
+#                            the flippers move and confirmed at rest before the next step. The speed and
+#                            the target color are in include/robot/intake.hpp and src/main.cpp
 #   rollers in|out|stop      claw rollers
 #   rollers hold SPEED       keep the rollers turning in at SPEED (start_persistent_intake)
 #   rollers release          stop_persistent_intake

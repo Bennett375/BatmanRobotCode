@@ -1,8 +1,22 @@
 #pragma once
 
+#include <cstdint>
+#include <functional>
+
 #include "hardware/motor.hpp"
 
+namespace hardware {
+class ColorSensor;
+class RGB;
+}  // namespace hardware
+
 namespace robot {
+
+/** Motor degrees the intake turns for one quarter-turn of the toggle. */
+inline constexpr double toggle_quarter_degrees = 90.0 * 3.5;
+
+/** Motor command (1-127) used for autonomous toggles. Lower is slower. */
+inline constexpr double toggle_speed = 60.0;
 
 /** Single-motor intake with inward, outward, and stop commands. */
 class Intake {
@@ -26,6 +40,30 @@ class Intake {
    * A value below one is treated as one.
    */
   void toggle(int quarters);
+
+  /**
+   * Spin the flippers until the color sensor sees the target color.
+   *
+   * The motor runs continuously and the color is sampled every poll_ms, so
+   * the flippers stop when the target appears instead of after a fixed
+   * quarter-turn. After stopping, the color is checked again at rest; a
+   * transient reading while moving therefore does not end the action. If the
+   * at-rest check fails, the flippers resume until max_degrees is used up.
+   *
+   * keep_engaged, when set, is called on every poll. The caller uses it to
+   * check a distance sensor and drive forward if the robot has drifted away
+   * from the Toggle. It returns true when it drove; at most four such drives
+   * are allowed per call so a missing Toggle cannot pull the robot away.
+   *
+   * @return true when the target color is present at rest.
+   */
+  bool toggle_to_color(const hardware::ColorSensor& sensor,
+                       const hardware::RGB& target,
+                       double speed = toggle_speed,
+                       double max_degrees = 4.0 * toggle_quarter_degrees,
+                       std::uint32_t poll_ms = 10,
+                       int confirm_samples = 2,
+                       const std::function<bool()>& keep_engaged = {});
 
   /** Current draw of the intake motor in milliamps. */
   double current_draw() const;

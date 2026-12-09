@@ -48,7 +48,7 @@ ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
 
 
-inline constexpr int robot_one_routine_number = 5;
+inline constexpr int robot_one_routine_number = 7;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -69,7 +69,9 @@ inline constexpr double heading_R = 0.1;
 inline constexpr double tracking_Q = 0.05;
 inline constexpr double tracking_R = 0.2;
 
-inline const hardware::RGB target_toggle_color = hardware::Color::BLUE;
+// Skills run (route 22) turns the Toggle to the red Alliance face; a blue or
+// yellow face is a different run's scoring colour.
+inline const hardware::RGB target_toggle_color = hardware::Color::RED;
 
 
 #if ACTIVE_ROBOT == 1
@@ -238,6 +240,49 @@ inline controller::Controller* operator_controller = nullptr;
 inline debug::Screen* debug_screen = nullptr;
 inline auton::AutonQueue* auton_queue = nullptr;
 
+#if ACTIVE_ROBOT == 1
+// Front distance, in millimeters, past which the robot is treated as no
+// longer against the Toggle while it is toggling. Seven inches.
+inline constexpr double toggle_engage_distance_in = 7.0;
+inline constexpr double toggle_engage_distance_mm = toggle_engage_distance_in * 25.4;
+// How far the robot drives forward to get back against the Toggle.
+inline constexpr double toggle_engage_drive_inches = 1.0;
+
+// Called on every color poll while toggling. If the front distance sensor
+// says the Toggle is farther away than toggle_engage_distance_mm, drive
+// forward to get back against it. A missing sensor reads as not-finite and is
+// ignored. Returns true when it drove forward.
+bool keep_toggle_engaged() {
+    const double distance = distance_sensor_y_forward.get_distance();
+    if (!std::isfinite(distance) || distance <= toggle_engage_distance_mm) {
+        return false;
+    }
+    drivetrain->lemlib_drive_fwd(toggle_engage_drive_inches);
+    pros::delay(10);
+    return true;
+}
+
+// Toggle the intake until the color sensor sees target_toggle_color.
+//
+// toggle_to_color samples the color continuously while the flippers turn and
+// confirms the reading at rest, so the move stops on the right face instead of
+// after a fixed number of quarter-turns. keep_toggle_engaged runs on every
+// poll, so the robot also drives forward whenever it drifts too far from the
+// Toggle.
+void toggle_until_target_color() {
+    constexpr int max_attempts = 8;
+    for (int attempt = 0; attempt < max_attempts; ++attempt) {
+        if (intake.toggle_to_color(color_sensor, target_toggle_color,
+                                   robot::toggle_speed,
+                                   4.0 * robot::toggle_quarter_degrees, 10, 2,
+                                   keep_toggle_engaged)) {
+            return;
+        }
+    }
+    debug::log::warn("toggle: target color not reached");
+}
+#endif
+
 // These are the action names offered by tools/auton-designer.  Keep the
 // implementation here, next to the robot-specific mechanisms, while the file
 // format itself remains portable between routines.
@@ -245,14 +290,7 @@ void register_designer_actions() {
 #if ACTIVE_ROBOT == 1
     auton::AutonRoutine::register_parameterized_action(
         "toggle_until_color", [](const std::vector<double>&) {
-            while (color_sensor.get_color() != target_toggle_color) {
-                intake.toggle();
-                pros::delay(250);
-                if (distance_sensor_y_forward.get_distance() > 5.0) {
-                    drivetrain->lemlib_drive_fwd(3);
-                    pros::delay(10);
-                }
-            }
+            toggle_until_target_color();
         });
     auton::AutonRoutine::register_parameterized_action(
         "drive", [](const std::vector<double>& v) {
@@ -597,10 +635,17 @@ void intake_move(const Args& args) {
     else if (args[0] == "stop") intake.stop();
 }
 
-// toggle [QUARTERS]
+// toggle [QUARTERS]: turn the flippers to the target color, using QUARTERS
+// quarter-turns as the maximum budget.
 void toggle(const Args& args) {
-    const int quarters = static_cast<int>(number_or(args, 0, 1.0));
-    intake.toggle(quarters);
+    const int quarters = static_cast<int>(number_or(args, 0, 4.0));
+    const double budget =
+        std::max(1, quarters) * robot::toggle_quarter_degrees;
+    if (!intake.toggle_to_color(color_sensor, target_toggle_color,
+                                robot::toggle_speed, budget, 10, 2,
+                                keep_toggle_engaged)) {
+        debug::log::warn("toggle: target color not reached");
+    }
 }
 
 // rollers in|out|stop|hold SPEED|release|out_for SPEED MS
@@ -816,16 +861,7 @@ void initialize() {
 #if !DISTANCE_SENSOR_CALIBRATION_MODE
 #if ACTIVE_ROBOT == 1
     auton::AutonRoutine toggle{
-        [] {
-        while (color_sensor.get_color() != target_toggle_color) {
-            intake.toggle(); 
-            pros::delay(250);
-            if (distance_sensor_y_forward.get_distance() > 5.0) {
-                drivetrain->lemlib_drive_fwd(3);
-                pros::delay(10);
-            }
-        };
-        },
+        [] { toggle_until_target_color(); },
 };
 
     auton::AutonRoutine blank_routine{};
@@ -1001,6 +1037,12 @@ void initialize() {
         [] { drivetrain->lemlib_drive_fwd(10); }
     };
 
+    auton::AutonRoutine drive_turn_routine{
+        [] { drivetrain->lemlib_drive_fwd(10); },
+        [] { drivetrain->lemlib_turn_to_heading(
+                 math::angle<math::AngleUnits::DEGREES>(90)); },
+    };
+
     auton::AutonRoutine routine;
     switch (robot_one_routine_number) {
         case 1:
@@ -1040,6 +1082,9 @@ void initialize() {
                     reinterpret_cast<const char*>(
                         override_skills_auton_json.buf),
                     override_skills_auton_json.size));
+            break;
+        case 7:
+            routine = drive_turn_routine;
             break;
         default:
             routine = blank_routine;
