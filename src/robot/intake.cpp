@@ -54,7 +54,16 @@ bool Intake::toggle_to_color(const hardware::ColorSensor& sensor,
   constexpr int max_engage_drives = 4;
   int engage_drives = 0;
   const double start = motor_.position();
-  const double limit = std::max(1.0, std::abs(max_degrees));
+
+  // Without a color sensor there is nothing to confirm against, so the move
+  // falls back to a fixed spin budget instead of waiting on a reading that can
+  // never arrive. The fallback is far smaller than the configured turn budget.
+  const bool sensor_installed = sensor.is_installed();
+  const double limit = sensor_installed
+                           ? std::max(1.0, std::abs(max_degrees))
+                           : std::max(1.0, toggle_quarter_degrees *
+                                               static_cast<double>(
+                                                   toggle_fallback_quarters));
 
   while (std::abs(motor_.position() - start) < limit) {
     motor_.spin(command);
@@ -91,6 +100,10 @@ bool Intake::toggle_to_color(const hardware::ColorSensor& sensor,
     pros::delay(toggle_settle_ms);
     if (sensor.get_color() == target) return true;
   }
+
+  // A blind fallback turn cannot be confirmed, but once its budget is used the
+  // move is complete, so report success instead of retrying the fallback spin.
+  if (!sensor_installed) return true;
   return sensor.get_color() == target;
 }
 

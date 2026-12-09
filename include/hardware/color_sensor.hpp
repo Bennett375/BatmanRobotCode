@@ -66,6 +66,10 @@ class ColorSensor {
   bool set_color_tolerance(double tolerance);
   double get_color_tolerance() const { return color_tolerance_; }
 
+  // True when a device is installed on the sensor's port. Autonomous toggle
+  // logic uses this to fall back when no color reading can be trusted.
+  bool is_installed() const { return sensor_.is_installed(); }
+
   double get_distance();
      
  private:

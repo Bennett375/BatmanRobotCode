@@ -18,6 +18,13 @@ inline constexpr double toggle_quarter_degrees = 90.0 * 3.5;
 /** Motor command (1-127) used for autonomous toggles. Lower is slower. */
 inline constexpr double toggle_speed = 60.0;
 
+/**
+ * Quarter-turns the flippers spin for the fallback toggle when the color
+ * sensor is not installed and no color reading can be confirmed. The fallback
+ * move runs against this much less than the configured full-turn budget.
+ */
+inline constexpr int toggle_fallback_quarters = 2;
+
 /** Single-motor intake with inward, outward, and stop commands. */
 class Intake {
  public:
