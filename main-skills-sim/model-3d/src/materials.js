@@ -29,43 +29,53 @@ const brushed = canvasTexture(256, (g, s) => {
   }
 });
 
+// Moulded plastic grain: a fine speckle used as a bump and roughness map, so the plastic parts break up the light
+// the way real textured plastic does instead of looking like smooth paint.
+const grain = canvasTexture(256, (g, s) => {
+  const img = g.createImageData(s, s);
+  for (let i = 0; i < s * s; i++) { const v = 150 + Math.random() * 70; img.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(img, 0, 0);
+}, { srgb: false });
+grain.repeat.set(3, 3);
+const plastic = (color, roughness) => new THREE.MeshStandardMaterial({ color, metalness: 0, roughness, roughnessMap: grain, bumpMap: grain, bumpScale: 0.6 });
+
 export const M = {
-  aluminium: new THREE.MeshStandardMaterial({ color: 0xe2e5e8, metalness: 0.38, roughness: 0.46, map: brushed, alphaMap: holeAlpha, alphaTest: 0.5, side: THREE.DoubleSide }),
-  aluminiumSolid: new THREE.MeshStandardMaterial({ color: 0xe2e5e8, metalness: 0.38, roughness: 0.46 }),
-  blackMetal: new THREE.MeshStandardMaterial({ color: 0x1c1d20, metalness: 0.6, roughness: 0.45, alphaMap: holeAlpha, alphaTest: 0.5, side: THREE.DoubleSide }),
+  aluminium: new THREE.MeshStandardMaterial({ color: 0xf0f2f5, metalness: 0.5, roughness: 0.32, map: brushed, alphaMap: holeAlpha, alphaTest: 0.5, side: THREE.DoubleSide }),
+  aluminiumSolid: new THREE.MeshStandardMaterial({ color: 0xf0f2f5, metalness: 0.5, roughness: 0.32 }),
+  blackMetal: new THREE.MeshStandardMaterial({ color: 0x2a2b2f, metalness: 0.6, roughness: 0.4, alphaMap: holeAlpha, alphaTest: 0.5, side: THREE.DoubleSide }),
   steel: new THREE.MeshStandardMaterial({ color: 0x70757b, metalness: 0.9, roughness: 0.35 }),
   shaft: new THREE.MeshStandardMaterial({ color: 0x2a2c30, metalness: 0.7, roughness: 0.4 }),
   screw: new THREE.MeshStandardMaterial({ color: 0xbfc3c8, metalness: 0.95, roughness: 0.25 }),
-  redPlastic: new THREE.MeshStandardMaterial({ color: 0xcf1f2b, metalness: 0.0, roughness: 0.45 }),
-  blackPlastic: new THREE.MeshStandardMaterial({ color: 0x161719, metalness: 0.05, roughness: 0.55 }),
-  motorBlack: new THREE.MeshStandardMaterial({ color: 0x1d1e21, metalness: 0.1, roughness: 0.62 }),
-  greyRubber: new THREE.MeshStandardMaterial({ color: 0x8e9195, metalness: 0.0, roughness: 0.85 }),
+  redPlastic: new THREE.MeshStandardMaterial({ color: 0xcf1f2b, metalness: 0.0, roughness: 0.68 }),
+  blackPlastic: plastic(0x1e1f22, 0.85),
+  motorBlack: plastic(0x2a2b2e, 0.9),   // V5 electronics: matte dark grey textured plastic
+  greyRubber: new THREE.MeshStandardMaterial({ color: 0x8e9195, metalness: 0.0, roughness: 0.92 }),
   lightRubber: new THREE.MeshStandardMaterial({ color: 0xc9cac6, metalness: 0.0, roughness: 0.8 }),
   rollerGrey: new THREE.MeshStandardMaterial({ color: 0x9c9d98, metalness: 0.0, roughness: 0.75 }),
   blackRubber: new THREE.MeshStandardMaterial({ color: 0x0f0f10, metalness: 0.0, roughness: 0.9 }),
-  standoffGreen: new THREE.MeshStandardMaterial({ color: 0x2f7d46, metalness: 0.6, roughness: 0.4 }),
-  standoffPink: new THREE.MeshStandardMaterial({ color: 0xd9468a, metalness: 0.6, roughness: 0.4 }),
-  standoffRed: new THREE.MeshStandardMaterial({ color: 0xb3262b, metalness: 0.6, roughness: 0.4 }),
-  nylon: new THREE.MeshStandardMaterial({ color: 0xf1efe6, metalness: 0.0, roughness: 0.6 }),
+  standoffGreen: new THREE.MeshStandardMaterial({ color: 0x2f7d46, metalness: 0.8, roughness: 0.32 }),
+  standoffPink: new THREE.MeshStandardMaterial({ color: 0xd9468a, metalness: 0.8, roughness: 0.32 }),
+  standoffRed: new THREE.MeshStandardMaterial({ color: 0xb3262b, metalness: 0.8, roughness: 0.32 }),
+  nylon: new THREE.MeshStandardMaterial({ color: 0xf1efe6, metalness: 0.0, roughness: 0.75 }),
   string: new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.95 }),
   chain: new THREE.MeshStandardMaterial({ color: 0x4a4c50, metalness: 0.2, roughness: 0.6 }),
   polycarb: new THREE.MeshPhysicalMaterial({ color: 0xe9f1f5, metalness: 0, roughness: 0.08, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.05 }),
   polycarbRed: new THREE.MeshStandardMaterial({ color: 0xd3121b, emissive: 0x4a0407, metalness: 0, roughness: 0.6, envMapIntensity: 0.25, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false }),
   screen: new THREE.MeshStandardMaterial({ color: 0x0a0f18, metalness: 0.2, roughness: 0.15, emissive: 0x0b2a55, emissiveIntensity: 0.5 }),
-  batYellow: new THREE.MeshStandardMaterial({ color: 0xf5c518, roughness: 0.5 }),
+  batYellow: new THREE.MeshStandardMaterial({ color: 0xf5c518, roughness: 0.65 }),
 
   // Game objects (colours matched to the manual renders, p132-p136)
-  pinRed: new THREE.MeshStandardMaterial({ color: 0xd41f2e, roughness: 0.42 }),
-  pinBlue: new THREE.MeshStandardMaterial({ color: 0x1b8fd6, roughness: 0.42 }),
-  pinYellow: new THREE.MeshStandardMaterial({ color: 0xf2df1b, roughness: 0.42 }),
-  cupGray: new THREE.MeshStandardMaterial({ color: 0x3d3f45, roughness: 0.5, side: THREE.DoubleSide }),
+  pinRed: new THREE.MeshStandardMaterial({ color: 0xd41f2e, roughness: 0.6 }),
+  pinBlue: new THREE.MeshStandardMaterial({ color: 0x1b8fd6, roughness: 0.6 }),
+  pinYellow: new THREE.MeshStandardMaterial({ color: 0xf2df1b, roughness: 0.6 }),
+  cupGray: new THREE.MeshStandardMaterial({ color: 0x3d3f45, roughness: 0.68, side: THREE.DoubleSide }),
   cupClear: new THREE.MeshPhysicalMaterial({ color: 0xf4f7f9, roughness: 0.12, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.1 }),
-  goalRed: new THREE.MeshStandardMaterial({ color: 0xc81f2d, roughness: 0.5, flatShading: true }),
-  goalBlue: new THREE.MeshStandardMaterial({ color: 0x1887cf, roughness: 0.5, flatShading: true }),
-  goalBlack: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.55, flatShading: true }),
+  goalRed: new THREE.MeshStandardMaterial({ color: 0xc81f2d, roughness: 0.66, flatShading: true }),
+  goalBlue: new THREE.MeshStandardMaterial({ color: 0x1887cf, roughness: 0.66, flatShading: true }),
+  goalBlack: new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.7, flatShading: true }),
   goalHole: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9, side: THREE.DoubleSide }),
   wallWhite: new THREE.MeshStandardMaterial({ color: 0xe6e7e4, roughness: 0.7 }),
-  wallFrame: new THREE.MeshStandardMaterial({ color: 0xcfd1ce, roughness: 0.55, metalness: 0.15 }),
+  wallFrame: new THREE.MeshStandardMaterial({ color: 0xdfe1de, roughness: 0.36, metalness: 0.5 }),
   tapeWhite: new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.85 }),
   tapeRed: new THREE.MeshStandardMaterial({ color: 0xd3202c, roughness: 0.85 }),
   tapeBlue: new THREE.MeshStandardMaterial({ color: 0x1e86cf, roughness: 0.85 }),

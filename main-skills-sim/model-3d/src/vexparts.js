@@ -197,15 +197,31 @@ function decal(w, h, draw) {
 const vexLogo = (w, color = '#d2232a') => decal(w, w * 0.4, (g, W, H) => { g.fillStyle = color; g.font = `italic 900 ${H * 0.95}px "Arial Black", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VEX', W / 2, H * 0.55); });
 const M2 = {
   port: new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.5, metalness: 0.2 }),
+  hole: new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 }),             // the dark inside of a jack or vent
   ledGreen: new THREE.MeshStandardMaterial({ color: 0x35d06a, emissive: 0x1a9c45, emissiveIntensity: 0.8 }),
   ledRed: new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xc01810, emissiveIntensity: 0.9 }),
   grey: new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.7, metalness: 0.05 }),
+  bezel: new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.55 }),             // the Brain's grey top frame
+  glass: new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.06, metalness: 0 }),   // black glossy glass round the screen
+  brass: new THREE.MeshStandardMaterial({ color: 0xc9a650, metalness: 0.9, roughness: 0.35 }),
 };
 function zDisc(dia, len, mat, seg = 28) { const m = shadow(new THREE.Mesh(new THREE.CylinderGeometry(dia / 2, dia / 2, len, seg), mat)); m.rotation.x = Math.PI / 2; return m; }
+// a Phillips screw head lying in a face whose outward normal is +Z
+function phillips(dia = 0.16) {
+  const g = new THREE.Group(); g.add(zDisc(dia, 0.04, M.screw, 16));
+  for (const [w, h] of [[dia * 0.7, 0.025], [0.025, dia * 0.7]]) { const x = solidBox(w, h, 0.02, M2.hole); x.position.z = 0.015; g.add(x); }
+  return g;
+}
+// a row of numbered circles, as printed next to the Brain's ports
+const portNumbers = (from, n, pitch) => decal(pitch * n, 0.22, (c, w, h) => {
+  c.strokeStyle = c.fillStyle = '#e8eaed'; c.lineWidth = 2; c.font = `bold ${h * 0.42}px Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * w / n; c.beginPath(); c.arc(x, h / 2, h * 0.36, 0, Math.PI * 2); c.stroke(); c.fillText(String(from + i), x, h / 2 + 1); }
+});
 
 // V5 Smart Motor (11 W): 2.82 x 2.26 in face, 1.30 in deep (slide 46 image79 shows the drive motors lying flat
 // against the rails, about 1.3 in proud). Origin: on the shaft axis, at the mounting face. The shaft axis is Z, the
-// body extends toward -Z and its long side runs toward +X.
+// body extends toward -Z and its long side runs toward +X. Matte textured housing, cooling fins down both long
+// sides, a moulded seam near the mounting flange, four screws holding the back cover, the smart port in the far end.
 export const MOTOR = { length: 2.82, width: 2.26, depth: 1.30, shaftFromEnd: 0.75 };
 export function motor11W() {
   const g = new THREE.Group();
@@ -213,31 +229,42 @@ export function motor11W() {
   const cx = L / 2 - sx;
   const foot = solidBox(L, T, 0.14, M.blackPlastic, 0.06); foot.position.set(cx, 0, -0.07); g.add(foot);            // mounting flange
   const body = solidBox(L - 0.1, T - 0.1, Dp - 0.44, M.motorBlack, 0.22); body.position.set(cx, 0, -0.14 - (Dp - 0.44) / 2); g.add(body);
-  const cap = solidBox(L, T, 0.3, M.blackPlastic, 0.14); cap.position.set(cx, 0, -Dp + 0.15); g.add(cap);            // back cover
+  const seam = solidBox(L - 0.07, T - 0.07, 0.035, M2.hole, 0.03); seam.position.set(cx, 0, -0.34); g.add(seam);
+  const cap = solidBox(L, T, 0.3, M.motorBlack, 0.14); cap.position.set(cx, 0, -Dp + 0.15); g.add(cap);            // back cover
   const back = -Dp - 0.004;
+  // cooling fins: dark slots between ribs, down both long sides, toward the end away from the port
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+    const slot = solidBox(0.06, 0.03, Dp - 0.62, M2.hole); slot.position.set(-sx + 0.32 + i * 0.13, s * (T / 2 - 0.04), -0.2 - (Dp - 0.62) / 2 - 0.05); g.add(slot);
+  }
   // gear-cartridge end: round boss and the red direction ring
   const boss = zDisc(1.15, 0.05, M2.grey); boss.position.set(0, 0, -Dp - 0.015); g.add(boss);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 8, 28), M.redPlastic); ring.position.set(0, 0, -Dp - 0.04); g.add(ring);
   for (const [w, h] of [[0.22, 0.05], [0.05, 0.22]]) { const p = solidBox(w, h, 0.02, M.redPlastic); p.position.set(0, 0, -Dp - 0.045); g.add(p); }
-  const logo = vexLogo(1.1); logo.rotation.y = Math.PI; logo.position.set(cx + 0.55, 0.72, back - 0.004); g.add(logo);
-  // cooling slots on the back cover
-  for (let i = 0; i < 6; i++) { const v = solidBox(0.95, 0.055, 0.02, M2.grey); v.position.set(cx + 0.62, 0.25 - i * 0.2, back); g.add(v); }
-  // smart port on the far end, with its red light
-  const port = solidBox(0.06, 0.5, 0.42, M2.port); port.position.set(L - sx, 0, -Dp / 2); g.add(port);
-  const led = solidBox(0.05, 0.12, 0.06, M2.ledRed); led.position.set(L - sx + 0.01, 0.42, -Dp / 2); g.add(led);
-  // output socket on the mounting face
+  const logo = vexLogo(1.0, '#4a4b50'); logo.rotation.y = Math.PI; logo.position.set(cx + 0.6, 0.72, back - 0.004); g.add(logo);   // moulded in, tone on tone
+  for (const [x, y] of [[-sx + 0.2, T / 2 - 0.2], [-sx + 0.2, -T / 2 + 0.2], [L - sx - 0.2, T / 2 - 0.2], [L - sx - 0.2, -T / 2 + 0.2]]) {
+    const sc = phillips(); sc.rotation.y = Math.PI; sc.position.set(x, y, back); g.add(sc);
+  }
+  // smart port in the far end: a dark jack in a raised frame, its red light beside it
+  const frame = solidBox(0.05, 0.62, 0.5, M2.grey, 0.02); frame.position.set(L - sx, 0, -Dp / 2); g.add(frame);
+  const port = solidBox(0.06, 0.42, 0.3, M2.hole); port.position.set(L - sx + 0.005, 0, -Dp / 2); g.add(port);
+  const led = solidBox(0.05, 0.1, 0.06, M2.ledRed); led.position.set(L - sx + 0.01, 0.42, -Dp / 2); g.add(led);
+  // output socket on the mounting face, with the two brass mounting inserts
   const sock = zDisc(0.6, 0.05, M2.grey); g.add(sock);
+  for (const x of [0.95, 1.55]) { const ins = zDisc(0.2, 0.06, M2.brass, 14); ins.position.set(x - sx, 0, 0.0); g.add(ins); }
   g.userData.part = 'motor'; g.userData.box = new THREE.Box3(new THREE.Vector3(-sx, -T / 2, -Dp), new THREE.Vector3(L - sx, T / 2, 0));
   return g;
 }// The claw motors are drawn with the same body: the rear photo shows full-size motors there (see ACCURACY_REPORT).
 export const motor55W = motor11W;
 
-// V5 Robot Brain: 5.5 x 4.0 x 1.3 in. Origin at the centre, screen on +Z, long side along X.
+// V5 Robot Brain: 5.5 x 4.0 x 1.3 in. Origin at the centre, screen on +Z, long side along X. Black body under a grey
+// top frame; the screen sits in black gloss glass; the smart port jacks open out of the two long sides in groups of
+// five with their numbers printed on the frame; port 21, USB and the card slot are in the right end.
 export function brain() {
   const g = new THREE.Group();
-  const W = 5.5, H = 4.0, T = 1.3;
-  const back = solidBox(W, H, T - 0.2, M.motorBlack, 0.22); back.position.z = -0.1; g.add(back);
-  const bezel = solidBox(W - 0.1, H - 0.1, 0.22, M2.grey, 0.1); bezel.position.z = T / 2 - 0.11; g.add(bezel);
+  const W = 5.5, H = 4.0, T = 1.3, top = T / 2;
+  const back = solidBox(W, H, T - 0.25, M.motorBlack, 0.25); back.position.z = -0.125; g.add(back);
+  const bezel = solidBox(W - 0.04, H - 0.04, 0.25, M2.bezel, 0.12); bezel.position.z = top - 0.125; g.add(bezel);
+  const glass = solidBox(4.15, 2.6, 0.02, M2.glass); glass.position.set(-0.45, 0.15, top + 0.004); g.add(glass);
   const scr = decal(3.75, 2.15, (c, w, h) => {
     c.fillStyle = '#0b1220'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#1b2538'; c.fillRect(0, 0, w, h * 0.16);
@@ -245,31 +272,43 @@ export function brain() {
     const cols = ['#2f80ed', '#27ae60', '#eb5757', '#f2c94c', '#9b51e0', '#56ccf2'];
     for (let i = 0; i < 6; i++) { c.fillStyle = cols[i]; c.beginPath(); c.roundRect(w * (0.07 + (i % 3) * 0.31), h * (0.27 + Math.floor(i / 3) * 0.36), w * 0.24, h * 0.27, 10); c.fill(); }
   });
-  scr.material.emissive = new THREE.Color(0xffffff); scr.material.emissiveMap = scr.material.map; scr.material.emissiveIntensity = 0.35; scr.material.roughness = 0.2;
-  scr.position.set(-0.45, 0.15, T / 2 + 0.004); g.add(scr);
-  const logo = vexLogo(0.8, '#e9edf2'); logo.position.set(2.05, 1.5, T / 2 + 0.004); g.add(logo);
-  const btn = zDisc(0.42, 0.06, M2.port); btn.position.set(2.1, -0.2, T / 2 + 0.02); g.add(btn);
-  const btnLed = zDisc(0.12, 0.07, M2.ledGreen, 12); btnLed.position.set(2.1, -0.2, T / 2 + 0.025); g.add(btnLed);
-  // 21 smart ports: 10 along the top edge, 11 along the bottom edge; 8 three-wire ports on the right end
-  for (let i = 0; i < 10; i++) { const p = solidBox(0.36, 0.08, 0.42, M2.port); p.position.set(-2.2 + i * 0.49, H / 2 - 0.02, -0.12); g.add(p); }
-  for (let i = 0; i < 11; i++) { const p = solidBox(0.33, 0.08, 0.42, M2.port); p.position.set(-2.3 + i * 0.46, -H / 2 + 0.02, -0.12); g.add(p); }
-  for (let i = 0; i < 8; i++) { const p = solidBox(0.08, 0.3, 0.3, M2.port); p.position.set(W / 2 - 0.02, -1.4 + i * 0.4, -0.12); g.add(p); }
+  scr.material.emissive = new THREE.Color(0xffffff); scr.material.emissiveMap = scr.material.map; scr.material.emissiveIntensity = 0.35; scr.material.roughness = 0.05;
+  scr.position.set(-0.45, 0.15, top + 0.016); g.add(scr);
+  const logo = vexLogo(0.7, '#d2232a'); logo.position.set(2.1, 1.55, top + 0.004); g.add(logo);
+  // power button: a grey disc with the power sign
+  const btn = zDisc(0.5, 0.06, M2.grey); btn.position.set(2.1, -0.25, top + 0.02); g.add(btn);
+  const sign = decal(0.36, 0.36, (c, w, h) => { c.strokeStyle = '#e8eaed'; c.lineWidth = w * 0.09; c.lineCap = 'round'; c.beginPath(); c.arc(w / 2, h / 2, w * 0.3, -Math.PI * 0.3, Math.PI * 1.3); c.stroke(); c.beginPath(); c.moveTo(w / 2, h * 0.12); c.lineTo(w / 2, h * 0.45); c.stroke(); });
+  sign.position.set(2.1, -0.25, top + 0.052); g.add(sign);
+  // smart ports: 1-10 along the bottom edge, 11-20 along the top edge, each a dark jack in the side wall
+  const pitch = 0.42;
+  for (const [s, from] of [[-1, 1], [1, 11]]) for (let k = 0; k < 2; k++) {
+    const x0 = -2.25 + k * 2.3;
+    for (let i = 0; i < 5; i++) { const p = solidBox(0.32, 0.04, 0.28, M2.hole); p.position.set(x0 + i * pitch, s * (H / 2 + 0.002), -0.15); g.add(p); }
+    const nums = portNumbers(from + k * 5, 5, pitch); nums.position.set(x0 + 2 * pitch, s * (H / 2 - 0.2), top + 0.002); g.add(nums);
+  }
+  // right end: port 21, USB, card slot; 8 three-wire ports along the left end
+  for (const [y, w, h] of [[0.9, 0.32, 0.28], [0.2, 0.24, 0.1], [-0.3, 0.4, 0.06]]) { const p = solidBox(0.04, w, h, M2.hole); p.position.set(W / 2 + 0.002, y, -0.15); g.add(p); }
+  for (let i = 0; i < 8; i++) { const p = solidBox(0.04, 0.3, 0.12, M2.hole); p.position.set(-W / 2 - 0.002, -1.4 + i * 0.4, -0.15); g.add(p); }
   g.userData.part = 'brain'; g.userData.box = new THREE.Box3(new THREE.Vector3(-W / 2, -H / 2, -T / 2), new THREE.Vector3(W / 2, H / 2, T / 2));
   return g;
 }
 
-// V5 Robot Battery: about 6.5 x 1.9 x 1.3 in in the side photo. Origin at the centre, long side along X.
+// V5 Robot Battery: about 6.5 x 1.9 x 1.3 in in the side photo. Origin at the centre, long side along X, top on +Z.
+// Matte black: a lower section with the white VEX logo, a raised section toward the connector end with the
+// charge button and four lights, and in the end face the three-pin power plug and the round charging jack.
 export function battery() {
   const g = new THREE.Group();
-  const L = 6.5, H = 1.9, T = 1.3;
-  const body = solidBox(L - 1.0, H, T, M.motorBlack, 0.3); body.position.x = -0.5; g.add(body);
-  const head = solidBox(1.15, H - 0.14, T - 0.1, M.blackPlastic, 0.22); head.position.x = L / 2 - 0.575; g.add(head);   // connector end
-  const seam = solidBox(0.07, H + 0.02, T + 0.02, M2.grey, 0.02); seam.position.x = L / 2 - 1.12; g.add(seam);
-  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const slot = solidBox(0.42, 0.07, 0.02, M.blackPlastic); slot.position.set(-3.0 + i * 0.62, s * 0.5, T / 2 + 0.002); g.add(slot); }
-  for (let i = 0; i < 4; i++) { const l = solidBox(0.1, 0.1, 0.03, i < 3 ? M2.ledGreen : M2.port); l.position.set(L / 2 - 0.85 + i * 0.17, 0.5, T / 2 - 0.045); g.add(l); }
-  const btn = zDisc(0.2, 0.05, M2.port, 14); btn.position.set(L / 2 - 0.6, 0.12, T / 2 - 0.04); g.add(btn);
-  const plug = solidBox(0.1, 0.55, 0.5, M2.port); plug.position.set(L / 2, -0.2, 0); g.add(plug);
-  const logo = vexLogo(1.1); logo.position.set(-0.3, 0, T / 2 + 0.004); g.add(logo);
+  const L = 6.5, H = 1.9, T = 1.3, low = 0.22, rise = 3.9;
+  const base = solidBox(L, H, T - low, M.motorBlack, 0.28); base.position.z = -low / 2; g.add(base);
+  const raised = solidBox(rise, H - 0.04, T, M.motorBlack, 0.28); raised.position.x = L / 2 - rise / 2; g.add(raised);
+  const logo = vexLogo(0.95, '#eef0f2'); logo.position.set(-L / 2 + 1.25, 0, T / 2 - low + 0.004); g.add(logo);
+  for (let i = 0; i < 4; i++) { const l = zDisc(0.07, 0.02, i < 3 ? M2.ledGreen : M2.grey, 10); l.position.set(L / 2 - 1.55 + i * 0.16, -0.45, T / 2 + 0.006); g.add(l); }
+  const btn = zDisc(0.18, 0.03, M2.grey, 16); btn.position.set(L / 2 - 1.85, -0.45, T / 2 + 0.01); g.add(btn);
+  // end face: three-pin plug and round charging jack
+  const plug = solidBox(0.04, 0.7, 0.32, M2.hole); plug.position.set(L / 2 + 0.002, -0.35, -0.15); g.add(plug);
+  for (let i = 0; i < 3; i++) { const pin = solidBox(0.05, 0.1, 0.12, M.screw); pin.position.set(L / 2 + 0.004, -0.6 + i * 0.25, -0.15); g.add(pin); }
+  const jack = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 20), M2.hole); jack.rotation.z = Math.PI / 2; jack.position.set(L / 2 + 0.002, 0.5, -0.1); g.add(jack);
+  const jackPin = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 10), M.screw); jackPin.rotation.z = Math.PI / 2; jackPin.position.set(L / 2 + 0.004, 0.5, -0.1); g.add(jackPin);
   g.userData.part = 'battery'; g.userData.box = new THREE.Box3(new THREE.Vector3(-L / 2, -H / 2, -T / 2), new THREE.Vector3(L / 2, H / 2, T / 2));
   return g;
 }

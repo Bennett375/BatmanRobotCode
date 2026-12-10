@@ -13,7 +13,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $mime = @{
   '.html' = 'text/html; charset=utf-8'; '.js' = 'text/javascript; charset=utf-8'; '.mjs' = 'text/javascript; charset=utf-8'
   '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.jpg' = 'image/jpeg'
-  '.jpeg' = 'image/jpeg'; '.svg' = 'image/svg+xml'; '.wasm' = 'application/wasm'; '.txt' = 'text/plain; charset=utf-8'
+  '.jpeg' = 'image/jpeg'; '.svg' = 'image/svg+xml'; '.wasm' = 'application/wasm'; '.ttf' = 'font/ttf'; '.txt' = 'text/plain; charset=utf-8'
   '.md' = 'text/plain; charset=utf-8'; '.ico' = 'image/x-icon'
 }
 # Routes built in the simulator's route editor are saved here, one JSON file each, beside the bundled routes.

@@ -682,6 +682,7 @@ class SimWindow : Form
             case ".jpg": return "image/jpeg";
             case ".svg": return "image/svg+xml";
             case ".wasm": return "application/wasm";
+            case ".ttf": return "font/ttf";
             case ".txt": case ".md": return "text/plain; charset=utf-8";
             default: return "application/octet-stream";
         }

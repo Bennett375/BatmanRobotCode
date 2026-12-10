@@ -18,9 +18,15 @@ import { initRouteEditor } from './route-editor.js';
 import { initRobotLink } from './robot-link.js';
 import { initTuning } from './tuning.js';
 import { initSettings } from './settings.js';
+import { initTitle } from './title.js';
 import { attachTests } from './skills-tests.js';
 
 const VERSIONS = [
+  { v: 'v0.82', date: '9 Dec 2026', notes: 'Loading screen with the bat logo, 47874R BATMAN and a loading bar, so the page no longer flashes an old version number. Title screen: 47874R BATMAN much bigger in the Bebas Neue title font; the two robots stand closer together in the middle with their names under them; The Dark Knight is a black silhouette lit from behind instead of under a sheet.' },
+  { v: 'v0.81', date: '9 Dec 2026', notes: 'Brighter aluminium. Motors, Brain and battery drawn like the real V5 parts: matte textured plastic; motors with cooling fins, screws and a recessed port; the Brain with its grey frame, glossy screen, numbered ports and power button; the battery with its raised end, lights and plugs. The sheet over The Dark Knight is now real cloth that falls onto the robot and settles in folds.' },
+  { v: 'v0.80', date: '9 Dec 2026', notes: 'Materials: aluminium shines like clean, lightly used metal, the field frame too; plastic and rubber parts, Pins, Cups and Goals are duller. Title screen: each name sits just under its robot, the metal reflects soft studio lights, and a rim light behind each robot outlines it against the black.' },
+  { v: 'v0.79', date: '9 Dec 2026', notes: 'Title screen: 47874R BATMAN over two robots on a black stage, each under a small spotlight. The Caped Crusader opens the simulator; The Dark Knight stands under a sheet draped over its shape, not released yet. Title screen in the side menu goes back to it. Hard reset, under Reset field, starts the simulator again from scratch; saved settings and routes stay.' },
+  { v: 'v0.78', date: '9 Dec 2026', notes: 'Black interface: the top bar, side menu, pages and status line are black, with thin grey lines and the field faintly showing behind the pages. Labels are no longer in capitals, and 47874R BATMAN is in yellow. With H (clean view) the score stays at the top.' },
   { v: 'v0.77', date: '8 Dec 2026', notes: 'The flippers turn the right way: with the intake running inward, the paddle at a Toggle comes up from below and lifts it, as on the real robot. Two passes still turn a Toggle to red. Also fixes v0.76, which did not load.' },
   { v: 'v0.76', date: '8 Dec 2026', notes: 'Route coordinates flipped to match the field: the wall by the red Alliance Station is at x = -72, so the robot starts at x = -59.95 facing it (heading 180). Every route was turned half a turn about the field centre, so the robot drives exactly the same path. The odometry readout and the Real robot page use the new numbers.' },
   { v: 'v0.75', date: '7 Dec 2026', notes: 'Tuning the real robot: the Skills robot code has a tuning mode (TUNING_MODE in src/main.cpp) with drive, turn, square, push-by-hand, spin-by-hand and sit-still tests picked on the controller. The Real robot page lists each result, takes what the field tiles show, and suggests the drive and turn PID numbers, the tracking wheel radius and the inertial sensor scale (imu_scale, new in the robot code). Results are saved to a file.' },
@@ -185,7 +191,7 @@ const matchLoads = () => (fieldMode === 'skills' ? SKILLS_MATCH_LOADS : HEAD_TO_
 layoutObjects(fieldMode);
 
 // ---------- robot ----------
-const robot = buildRobot();
+const robot = buildRobot(); const title = initTitle({ renderer, scene, $ });
 scene.add(robot.group);
 // Skills start (SG1, RSC2 a): inside 18 in, touching the tiles and the Field Perimeter in the Quadrant next to the red
 // Alliance Station (Red 1 in Figure Q-1), not touching the Toggle, the Loaders, the Load Zones or any Goal.
@@ -258,6 +264,8 @@ function foldRail(closed) { document.body.classList.toggle('rail-closed', closed
 document.body.classList.toggle('rail-closed', (store.get('hud:rail') ?? (window.innerWidth < 900 ? 'closed' : 'open')) === 'closed');
 $('rail-fold').addEventListener('click', () => foldRail(!document.body.classList.contains('rail-closed')));
 $('rail-reset').addEventListener('click', () => $('btn-reset').click());
+$('rail-hard-reset').addEventListener('click', () => { sessionStorage.setItem('skip-title', '1'); location.reload(); });   // straight back in, no title screen
+$('rail-title').addEventListener('click', () => title.show());
 for (const p of pages) {
   const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Close (Esc)'; x.setAttribute('aria-label', 'Close this page');
   x.addEventListener('click', () => showPage(null)); p.querySelector('header')?.append(x);
@@ -482,6 +490,7 @@ const keys = new Set();
 for (const id of ['lift', 'claw']) for (const ev of ['change', 'pointerup']) $(id).addEventListener(ev, (e) => e.target.blur());
 const typing = (el) => el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || (el.tagName === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox');
 window.addEventListener('keydown', (e) => {
+  if (title.on) return;                       // nothing drives the robot behind the title screen
   if (typing(e.target) || e.ctrlKey || e.metaKey) return;
   const k = e.key.toLowerCase();
   if (!keys.has(k) && macroKeys[k] && !run.over && !auto.active) macros[macroKeys[k]]();
@@ -818,7 +827,7 @@ $('btn-reset').addEventListener('click', resetAll);
 // Settings > Field. Changing the field resets it, so a run in progress has to be stopped first.
 function showFieldMode() {
   document.querySelectorAll('[data-field]').forEach((b) => b.classList.toggle('on', b.dataset.field === fieldMode));
-  const sub = document.querySelector('#title span'); if (sub) sub.textContent = `47874R BATMAN · ${fieldMode === 'skills' ? 'Skills field' : 'Playing field (match layout)'}, 1:1`;
+  const sub = document.querySelector('#title span'); if (sub) sub.innerHTML = `<em>47874R BATMAN</em> · ${fieldMode === 'skills' ? 'Skills field' : 'Playing field (match layout)'}, 1:1`;
 }
 function setFieldMode(mode) {
   if (mode !== 'skills' && mode !== 'head-to-head') return false;
@@ -1514,7 +1523,7 @@ function frame() {
   uiClock += dt;
   if (uiClock > 0.2) { uiClock = 0; refreshScore(); refreshStatus(); showRun(); }
   controls.update();
-  if (composer && useAO) composer.render(); else renderer.render(scene, camera);
+  if (title.on) title.render(); else if (composer && useAO) composer.render(); else renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 frame();
@@ -1523,3 +1532,4 @@ frame();
 window.sim = { scene, camera, controls, robot, field, objects, pose, setView, setMech, applyPose, studio, macros, preset, target, keys, run, tick, resetAll, driveMix, stickCurve, toggleInReach, flipperReach, flip, readDistance, wallFix, loaderInReach, loads, loadMode, pushToggle, stackTop, aim, held, route, routeToField, ROUTE_URL, routes: ROUTES, pickRoute, get routePick() { return routePick; }, get editor() { return editor; }, get robotLink() { return robotLink; }, setFieldMode, get fieldMode() { return fieldMode; }, ff, toggleRoute, auto, noise, odo, startRoute, stopRoute, readRoute, advance,
   score: () => scoreSkills({ field, objects, robot, robotAtToggle: (id) => toggleInReach() === id }), get physics() { return physics; }, THREE };
 attachTests(window.sim);
+{ const ld = $('loading'); ld.classList.add('done'); setTimeout(() => ld.remove(), 400); }   // everything is built: fade out the loading screen
