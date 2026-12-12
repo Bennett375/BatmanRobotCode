@@ -42,13 +42,20 @@
 ASSET(routine_jerry_io_txt);
 ASSET(test_path_txt);
 ASSET(skills_route_22_auton_json);
+ASSET(route_22_edited_auton_json);
 ASSET(override_skills_auton_json);
 ASSET(current_full_points_auton_txt);
 ASSET(current_skills_auton_txt);
 ASSET(current_single_point_auton_txt);
+ASSET(single_pin_routine_auton_json);
+ASSET(single_pin_routine_reflected_auton_json);
+ASSET(edited_22_auton_json);
+ASSET(two_pin_routine_auton_json);
 
-
-inline constexpr int robot_one_routine_number = 5;
+// 12: Two Pin experimental (1st pin consistent, second pin...)
+// 11: Right quadrant single pin
+// 10: Left quadrant single pin
+inline constexpr int robot_one_routine_number = 10;
 inline constexpr int robot_two_routine_number = 1;
 
 inline constexpr double b_gain = 2.0;
@@ -71,7 +78,7 @@ inline constexpr double tracking_R = 0.2;
 
 // Skills run (route 22) turns the Toggle to the red Alliance face; a blue or
 // yellow face is a different run's scoring colour.
-inline const hardware::RGB target_toggle_color = hardware::Color::BLUE;
+inline const hardware::RGB target_toggle_color = hardware::Color::RED;
 
 
 #if ACTIVE_ROBOT == 1
@@ -101,7 +108,8 @@ inline constexpr double tracking_wheel_radius = 1.0;
 // Zero for a wheel mounted in the middle of the robot.
 inline constexpr double tracking_wheel_lateral_offset = 0.0;
 
-// Set false to disable all four sensors without changing their port settings.
+// Set false to keep distance-sensor readings out of odometry's pose
+// corrections without changing their port settings.
 inline constexpr bool use_distance_sensors = false;
 
 // Robot-center-relative range sensors. These objects own their underlying
@@ -111,8 +119,11 @@ inline localization::DistanceSensor distance_sensor_x_left(
 inline localization::DistanceSensor distance_sensor_x_right(
     use_distance_sensors ? 19 : 0, math::Point(0.0, 0.0),
     3.0 * math::PI / 2.0);
+// The front sensor also keeps the robot against the Toggle during an
+// autonomous toggle, so it is always created even when odometry corrections
+// are off.
 inline localization::DistanceSensor distance_sensor_y_forward(
-    use_distance_sensors ? 18 : 0, math::Point(7.878, 0.0), 0.0);
+    18, math::Point(7.878, 0.0), 0.0);
 inline localization::DistanceSensor distance_sensor_y_backward(
     use_distance_sensors ? 16 : 0, math::Point(7.0, 3.0), math::PI);
 
@@ -241,45 +252,76 @@ inline debug::Screen* debug_screen = nullptr;
 inline auton::AutonQueue* auton_queue = nullptr;
 
 #if ACTIVE_ROBOT == 1
-// Front distance, in millimeters, past which the robot is treated as no
-// longer against the Toggle while it is toggling. Seven inches.
+// Front distance, in inches, past which the robot is treated as no longer
+// against the Toggle while it is toggling.
 inline constexpr double toggle_engage_distance_in = 7.0;
-inline constexpr double toggle_engage_distance_mm = toggle_engage_distance_in * 25.4;
-// How far the robot drives forward to get back against the Toggle.
-inline constexpr double toggle_engage_drive_inches = 1.0;
+// Furthest the V5 distance sensor reports, in millimeters. PROS returns
+// PROS_ERR for a failed read, so reject anything outside the sensor's range.
+inline constexpr double toggle_distance_max_mm = 2000.0;
+// Smallest correction, so a reading just past the threshold still nudges the
+// robot forward.
+inline constexpr double toggle_engage_min_drive_in = 0.5;
+// Push slightly past the threshold so the flippers stay in contact.
+inline constexpr double toggle_engage_push_in = 1.0;
+// Never chase a bad reading farther than this in one correction.
+inline constexpr double toggle_engage_max_drive_in = 4.0;
+// Time the Toggle is given to settle before the final colour check, so a face
+// that is still coasting past the sensor is not confirmed.
+inline constexpr std::uint32_t toggle_final_check_ms = 100;
+// Budget used by the designer action when the route does not name one.
+inline constexpr double toggle_designer_budget =
+    8.0 * robot::toggle_quarter_degrees;
+// Attempts allowed when a toggle has to be repeated to confirm the colour.
+inline constexpr int toggle_max_attempts = 8;
 
-// Called on every color poll while toggling. If the front distance sensor
-// says the Toggle is farther away than toggle_engage_distance_mm, drive
+// Called on every colour poll while toggling. If the front distance sensor
+// says the Toggle is farther away than toggle_engage_distance_in, drive
 // forward to get back against it. A missing sensor reads as not-finite and is
 // ignored. Returns true when it drove forward.
 bool keep_toggle_engaged() {
-    const double distance = distance_sensor_y_forward.get_distance();
-    if (!std::isfinite(distance) || distance <= toggle_engage_distance_mm) {
+    const double millimetres = distance_sensor_y_forward.get_distance();
+    if (!std::isfinite(millimetres) || millimetres < 0.0 ||
+        millimetres > toggle_distance_max_mm) {
         return false;
     }
-    drivetrain->lemlib_drive_fwd(toggle_engage_drive_inches);
+    const double inches = millimetres / 25.4;
+    if (inches <= toggle_engage_distance_in) return false;
+    const double drive_inches = math::clamp(
+        inches - toggle_engage_distance_in + toggle_engage_push_in,
+        toggle_engage_min_drive_in, toggle_engage_max_drive_in);
+    drivetrain->lemlib_drive_fwd(drive_inches);
     pros::delay(10);
     return true;
 }
 
-// Toggle the intake until the color sensor sees target_toggle_color.
+// Spin the flippers until target_toggle_color is confirmed at rest.
 //
-// toggle_to_color samples the color continuously while the flippers turn and
+// toggle_to_color samples the colour continuously while the flippers turn and
 // confirms the reading at rest, so the move stops on the right face instead of
 // after a fixed number of quarter-turns. keep_toggle_engaged runs on every
 // poll, so the robot also drives forward whenever it drifts too far from the
-// Toggle.
-void toggle_until_target_color() {
-    constexpr int max_attempts = 8;
-    for (int attempt = 0; attempt < max_attempts; ++attempt) {
-        if (intake.toggle_to_color(color_sensor, target_toggle_color,
-                                   robot::toggle_speed,
-                                   8.0 * robot::toggle_quarter_degrees, 10, 2,
-                                   keep_toggle_engaged)) {
-            return;
+// Toggle. The colour is checked once more after the flippers stop, because the
+// Toggle can settle onto a neighbouring face and the route drives away as soon
+// as this returns.
+bool toggle_until_confirmed(double max_degrees) {
+    for (int attempt = 0; attempt < toggle_max_attempts; ++attempt) {
+        if (!intake.toggle_to_color(color_sensor, target_toggle_color,
+                                    robot::toggle_speed, max_degrees, 10, 2,
+                                    keep_toggle_engaged)) {
+            continue;
         }
+        // A blind fallback turn cannot be confirmed; toggle_to_color already
+        // reports it complete, so accept it.
+        if (!color_sensor.is_installed()) return true;
+        pros::delay(toggle_final_check_ms);
+        if (color_sensor.get_color() == target_toggle_color) return true;
     }
     debug::log::warn("toggle: target color not reached");
+    return false;
+}
+
+void toggle_until_target_color() {
+    toggle_until_confirmed(toggle_designer_budget);
 }
 #endif
 
@@ -636,16 +678,26 @@ void intake_move(const Args& args) {
 }
 
 // toggle [QUARTERS]: turn the flippers to the target color, using QUARTERS
-// quarter-turns as the maximum budget.
+// quarter-turns as the maximum budget. The colour is checked once more at rest
+// before the handler returns, so the route only drives away on the right face.
 void toggle(const Args& args) {
     const int quarters = static_cast<int>(number_or(args, 0, 4.0));
     const double budget =
         std::max(1, quarters) * robot::toggle_quarter_degrees;
-    if (!intake.toggle_to_color(color_sensor, target_toggle_color,
-                                robot::toggle_speed, budget, 10, 2,
-                                keep_toggle_engaged)) {
-        debug::log::warn("toggle: target color not reached");
-    }
+    toggle_until_confirmed(budget);
+}
+
+// pickup stand: one press of the standing-pin macro the driver has on a button
+// (controls.cpp, run_pickup_stand). Two presses pick a standing Pin up: the
+// first raises the claw to its engagement angle and starts a gentle intake, the
+// second drops the claw onto the Pin, runs the rollers in and puts the claw back
+// at 90 degrees. The route presses it twice, with the reverse over the Pin
+// between, so it uses the same state machine as the driver, not a copy of it.
+void pickup(const Args& args) {
+    if (!operator_controls.pickup_stand) return;
+    if (!args.empty() && args[0] != "stand") return;
+    static std::atomic<bool> never_cancelled{false};
+    operator_controls.pickup_stand(never_cancelled);
 }
 
 // rollers in|out|stop|hold SPEED|release|out_for SPEED MS
@@ -747,6 +799,8 @@ void register_route_commands() {
                                                  route_command::intake_move);
     auton::AutonRoutine::register_command_action("toggle",
                                                  route_command::toggle);
+    auton::AutonRoutine::register_command_action("pickup",
+                                                 route_command::pickup);
     auton::AutonRoutine::register_command_action("rollers",
                                                  route_command::rollers);
     auton::AutonRoutine::register_command_action("claw",
@@ -1046,11 +1100,7 @@ void initialize() {
     auton::AutonRoutine routine;
     switch (robot_one_routine_number) {
         case 1:
-            routine = auton::AutonRoutine::from_path_text(
-                std::string(
-                    reinterpret_cast<const char*>(
-                        current_full_points_auton_txt.buf),
-                    current_full_points_auton_txt.size));
+            routine = full_points_routine;
             break;
         case 2:
             routine = auton::AutonRoutine::from_path_text(
@@ -1088,6 +1138,41 @@ void initialize() {
             break;
         case 8:
             routine = toggle;
+            break;
+        case 9:
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        route_22_edited_auton_json.buf),
+                    route_22_edited_auton_json.size));
+            break;
+        case 10:
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        single_pin_routine_auton_json.buf),
+                    single_pin_routine_auton_json.size));
+            break;
+        case 11:
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        single_pin_routine_reflected_auton_json.buf),
+                    single_pin_routine_reflected_auton_json.size));
+            break;
+        case 12:
+            routine = auton::AutonRoutine::from_path_text(
+                std::string(
+                    reinterpret_cast<const char*>(
+                        two_pin_routine_auton_json.buf),
+                    two_pin_routine_auton_json.size));
+            break;
+        case 13:
+            routine = auton::AutonRoutine::from_path_text(
+                    std::string(
+                        reinterpret_cast<const char*>(
+                            edited_22_auton_json.buf),
+                        edited_22_auton_json.size));
             break;
         default:
             routine = blank_routine;

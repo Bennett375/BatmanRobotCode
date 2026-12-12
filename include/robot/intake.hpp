@@ -16,7 +16,7 @@ namespace robot {
 inline constexpr double toggle_quarter_degrees = 90.0 * 2.0;
 
 /** Motor command (1-127) used for autonomous toggles. Lower is slower. */
-inline constexpr double toggle_speed = 60.0;
+inline constexpr double toggle_speed = 50.0;
 
 /**
  * Quarter-turns the flippers spin for the fallback toggle when the color

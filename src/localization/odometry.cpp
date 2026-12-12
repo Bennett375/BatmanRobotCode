@@ -401,11 +401,16 @@ void Odometry::update() {
     const double raw_imu_heading = imu.heading().get_value();
     std::array<double, 4> distance_readings;
     distance_readings.fill(std::numeric_limits<double>::quiet_NaN());
-    for (std::size_t i = 0; i < config_.distance_sensors.size(); ++i) {
-        const double reading_inches =
-            config_.distance_sensors[i].read_inches();
-        if (std::isfinite(reading_inches)) {
-            distance_readings[i] = reading_inches;
+    // The front sensor is constructed even when pose corrections are off
+    // because the autonomous Toggle engagement check reads it directly, so
+    // keep its readings out of the filter unless they are enabled.
+    if (config_.use_distance_sensors) {
+        for (std::size_t i = 0; i < config_.distance_sensors.size(); ++i) {
+            const double reading_inches =
+                config_.distance_sensors[i].read_inches();
+            if (std::isfinite(reading_inches)) {
+                distance_readings[i] = reading_inches;
+            }
         }
     }
 

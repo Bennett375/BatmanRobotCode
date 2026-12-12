@@ -436,12 +436,16 @@
         <div class="note" id="edit-move-what"></div>
         <div class="sub">Save as a route in the menu</div>
         <div class="edit-row"><input id="edit-name" type="text" maxlength="40" placeholder="Name for the route" aria-label="Name for the route"><button id="edit-save">Save</button></div>
-        <div class="grid g3" style="margin-top:8px">
+        <div class="grid g2" style="margin-top:8px">
+          <button id="edit-load" title="Open a route file from the computer: batman.auton version 2 JSON (what the robot runs), or an old one-step-per-line text route">Load a file…</button>
           <button id="edit-new" title="Throw away the working copy and start a route of your own with only its start">New route</button>
+        </div>
+        <div class="grid g2" style="margin-top:8px">
           <button id="edit-revert" title="Throw away the changes and load the picked route again">Start again</button>
           <button id="edit-remove" title="Delete the picked route's file. Only routes saved from this editor can be deleted">Delete route</button>
         </div>
-        <div class="note">Dots on the field are the points the robot drives to: drag one to move it. The white crosses are the tile intersections. The green line is the planned path; the yellow line is where the robot really went. Saving never changes the robot code.</div>
+        <input id="edit-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+        <div class="note">Dots on the field are the points the robot drives to: drag one to move it. The white crosses are the tile intersections. The green line is the planned path; the yellow line is where the robot really went. Load a file opens a route from anywhere on the computer; Save puts the working copy in the Route menu. Saving never changes the robot code.</div>
       </div>
     </div>
   </section>

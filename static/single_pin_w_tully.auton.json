@@ -1,0 +1,194 @@
+{
+  "format": "batman.auton",
+  "version": 2,
+  "name": "Route 22 edited",
+  "mode": "SKILLS",
+  "settings": {
+    "route": "BOOMERANG",
+    "backwards": false,
+    "speed": 60
+  },
+  "steps": [
+    {
+      "type": "command",
+      "name": "start",
+      "args": [
+        "-59.95",
+        "0.0",
+        "180.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ],
+      "notes": [
+        "--- Toggle to red: three short presses square the robot, then the flippers turn one full turn"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "square",
+      "args": [
+        "180.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": [
+        "4"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ],
+      "notes": [
+        "--- Preload: straight back along the tile line to A, turn the back to the Goal, back onto it, let go"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-46",
+        "0.0",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "-100",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-46",
+        "-30",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "2200"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "onto",
+      "args": [
+        "8",
+        "22",
+        "for",
+        "900"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "400"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "-46",
+        "-23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out_for",
+        "127",
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-42",
+        "0.0",
+        "70",
+        "for",
+        "2500"
+      ],
+      "notes": [
+        "--- first tape-line stack, at B: forward to A, turn the back to B, reverse along the diagonal until the claw",
+        "    is over the stack, pick it up, forward along the same diagonal to A, turn, back onto the Goal"
+      ]
+    }
+  ],
+  "notes": [
+
+  ]
+}

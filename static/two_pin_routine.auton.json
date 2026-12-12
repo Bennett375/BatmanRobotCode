@@ -1,0 +1,400 @@
+{
+  "format": "batman.auton",
+  "version": 2,
+  "name": "Single Pin Routine",
+  "mode": "SKILLS",
+  "settings": {
+    "route": "BOOMERANG",
+    "backwards": false,
+    "speed": 60
+  },
+  "steps": [
+    {
+      "type": "command",
+      "name": "start",
+      "args": [
+        "-59.95",
+        "0.0",
+        "180.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "drive",
+      "args": [
+        "6",
+        "70",
+        "for",
+        "350"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "square",
+      "args": [
+        "180.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "toggle",
+      "args": [
+        "4"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "up"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-42",
+        "0.0",
+        "back",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "110",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-42",
+        "-35",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "2200"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "onto",
+      "args": [
+        "8",
+        "22",
+        "for",
+        "900"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "400"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "-46",
+        "-23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out_for",
+        "127",
+        "150"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-42",
+        "0.0",
+        "70",
+        "for",
+        "2500"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "135",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "117.5",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "200",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "135",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "claw",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "0.0"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "pickup",
+      "args": [
+        "stand"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-27.5",
+        "-19.6",
+        "back",
+        "60",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "120"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "pickup",
+      "args": [
+        "stand"
+      ]
+    },   
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "hold",
+        "30"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "399",
+        "nowait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-47.1",
+        "0.0",
+        "70",
+        "for",
+        "3000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "turn",
+      "args": [
+        "90",
+        "for",
+        "2000"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "wait"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-47.1",
+        "-23.55",
+        "back",
+        "45",
+        "within",
+        "10.5",
+        "for",
+        "2200"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "onto",
+      "args": [
+        "8",
+        "22",
+        "for",
+        "900"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "seat",
+      "args": [
+        "-47.1",
+        "-23.55"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "release"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "out"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "lift",
+      "args": [
+        "495"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "wait",
+      "args": [
+        "100"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "rollers",
+      "args": [
+        "stop"
+      ]
+    },
+    {
+      "type": "command",
+      "name": "goto",
+      "args": [
+        "-47.1",
+        "0.0",
+        "70",
+        "within",
+        "2",
+        "for",
+        "2500"
+      ]
+    }
+  ],
+  "notes": []
+}

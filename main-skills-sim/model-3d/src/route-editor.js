@@ -4,7 +4,10 @@
 //   - a list of all the steps, with boxes for the selected step's numbers, and add / move / copy / delete;
 //   - Play drives the working copy; stopping a run selects the step it had reached, ready to change;
 //   - Save writes it as its own file (robot-copy/static/, mirrored to the repository's static/) and adds it to
-//     the Route menu.
+//     the Route menu;
+//   - "Load a file" opens any route file from the computer (batman.auton version 2 JSON, or an old text route)
+//     into the working copy, so a route a teammate sends, or one taken out of the repository, can be played,
+//     changed and saved into the menu without being put in the static folder by hand first.
 // Building made easier:
 //   - "+ New route" in the list of routes starts a route of your own, with clicking the field already switched on;
 //   - ready-made moves (MOVES) add a whole action at once: the Toggle, a Goal, a stack, the Loader;
@@ -66,6 +69,8 @@ const KINDS = {
     fields: [pick('mode', 'What', [['angle', 'Go to an angle'], ['up', 'All the way up'], ['wait', 'Wait for the claw to arrive']]), num('deg', 'Angle (0 to 120)', { show: (v) => v.mode === 'angle' }), tick('nowait', 'Do not wait for it', { show: (v) => v.mode === 'angle' })],
     parse: (a) => (a[0] === 'up' || a[0] === 'wait' ? { mode: a[0], deg: '', nowait: false } : { mode: 'angle', deg: a[0] ?? '', nowait: a[1] === 'nowait' }),
     build: (v) => (v.mode === 'angle' ? [has(v.deg) ? v.deg : '0', ...(v.nowait ? ['nowait'] : [])] : [v.mode]), make: () => ['up'] },
+  pickup: { name: 'Pick up a standing Pin', what: 'One press of the standing-pin macro the driver has on a button: the first press swings the claw up to its engagement angle with a gentle intake running, the second drops it onto the Pin, runs the rollers in and puts the claw back at 90 degrees. Press it twice, with the reverse over the Pin between. The lift is not moved (put it at 200 first).',
+    fields: [], ...none, make: () => ['stand'] },
   rollers: { name: 'Claw rollers', what: 'The rollers in the claw: in grips what it holds, out lets it go.',
     fields: [pick('mode', 'What', [['in', 'In'], ['out', 'Out'], ['stop', 'Stop'], ['hold', 'Keep turning in at a speed'], ['release', 'Stop keeping them turning'], ['out_for', 'Out at a speed for a time']]), num('speed', 'Speed (1 to 127)', { show: (v) => v.mode === 'hold' || v.mode === 'out_for' }), num('ms', 'Time (ms)', { show: (v) => v.mode === 'out_for' })],
     parse: (a) => ({ mode: a[0] ?? 'in', speed: a[1] ?? '', ms: a[2] ?? '' }),
@@ -131,7 +136,7 @@ const FIELD_STACKS = scoringObjects('skills').filter((o) => o.kind === 'cup' && 
   .filter((s) => Math.abs(s.x) < 60 && Math.abs(s.y) < 60);
 const key = (o) => `${o.x} ${o.y}`;
 // a stack this route has already picked up is gone: a reverse to within the claw's reach of it, then rollers in
-const stackTaken = (s, before) => before.some((t, i) => t.command === 'goto' && Math.abs(dist({ x: Number(t.args[0]), y: Number(t.args[1]) }, s) - CLAW_REACH) < 2 && before.slice(i + 1, i + 4).some((n) => n.command === 'rollers' && n.args[0] === 'in'));
+const stackTaken = (s, before) => before.some((t, i) => t.command === 'goto' && Math.abs(dist({ x: Number(t.args[0]), y: Number(t.args[1]) }, s) - CLAW_REACH) < 2 && before.slice(i + 1, i + 4).some((n) => (n.command === 'rollers' && n.args[0] === 'in') || n.command === 'pickup'));
 const TOGGLE_STANDOFF = 10.25;      // robot centre to the wall when the flippers reach the Toggle (the start pose)
 const CLAW_REACH = 7.05;            // the claw is over a stack when the robot's centre is aimed this far short of it
 // lift positions for the 1st to 5th Pin on a Goal: where the lift is before backing on, and where it goes to let go
@@ -174,8 +179,10 @@ const MOVES = {
       const s = FIELD_STACKS.find((q) => key(q) === (target ?? open[0].value)) ?? FIELD_STACKS.find((q) => key(q) === open[0].value), d = dist(s, p);
       if (d < 14) return { error: `the robot is only ${fmt(d)} in from that stack. Put a point at least 14 in from it first, so it can reverse up to it in a straight line` };
       const k = CLAW_REACH / d, stop = { x: s.x + (p.x - s.x) * k, y: s.y + (p.y - s.y) * k };
+      // the driver's standing-pin macro does the picking: press 1 before the reverse, press 2 when the claw is over
+      // the Pin (the first press also starts the gentle intake that draws the Pin in on the way back)
       return { title: `the stack at ${two(s.x)} ${two(s.y)}: turn the back to it, reverse until the claw is over it, pick it up`,
-        steps: ['claw 117.5 nowait', 'lift 200 nowait', `turn ${facingAway(p, s)} for 2000`, 'lift wait', 'claw wait', `goto ${fmt(stop.x)} ${fmt(stop.y)} back 60 for 3000`, 'rollers in', 'claw 90', 'lift 0', 'wait 120', 'rollers hold 30'] };
+        steps: ['lift 200 nowait', 'pickup stand', `turn ${facingAway(p, s)} for 2000`, 'lift wait', `goto ${fmt(stop.x)} ${fmt(stop.y)} back 60 for 3000`, 'pickup stand', 'lift 0', 'wait 120', 'rollers hold 30'] };
     } },
   load: { name: 'Load at the Loader (Pin and Cup)', what: 'Drives to the point in front of the nearest red Loader, turns to face it, goes in under the tube, waits for the load and backs out. The drive team loads a Pin with its Cup.',
     make: (p) => loaderMove(p, 'both') },
@@ -474,6 +481,47 @@ export function initRouteEditor(deps) {
     say('<b>New route.</b> The robot starts in Red 1 with the Preload. Click the tiles to add points (they jump to the white crosses), or add a ready-made move. Play tries it; Save puts it in the menu.', 12);
   }
   $('edit-new').addEventListener('click', startNew);
+  // ---------- loading a route file from the computer ----------
+  // The Route menu lists the routes in the simulator's static folder. This takes any route file from anywhere on
+  // the computer into the working copy, so one a teammate sends, or one copied out of the repository, can be
+  // played and changed here and then saved into the menu. Both formats the player reads are accepted: batman.auton
+  // version 2 JSON (what the robot runs) and the old one-step-per-line text route. Comment lines above a step
+  // become its notes, as they do for a route picked from the menu.
+  function loadText(text, fileName) {
+    const steps = parseDraft(text);
+    if (!steps.length) throw new Error('the file has no steps');
+    let name = fileName.replace(/\.(auton\.)?(json|txt)$/i, '').trim();
+    if (text.trimStart().startsWith('{')) {
+      try { const routine = JSON.parse(text); if (typeof routine.name === 'string' && routine.name.trim()) name = routine.name.trim(); } catch { /* parseDraft has already said what is wrong with it */ }
+    }
+    setSteps(steps, { sourceId: null, sourceLabel: `the file ${fileName}`, name });
+    const wrong = ed.bad.filter(Boolean).length;
+    say(`<b>${esc(fileName)}</b> is in the editor: ${steps.length} steps` + (wrong ? `, ${wrong} of them red and needing fixing` : '')
+      + '. Play tries it; Save puts it in the menu.', 12);
+  }
+  const loadGuard = () => {
+    if (auto.active) { say('Stop the run before loading a route.', 4); return false; }
+    return mayDiscard('loadfile', 'load a file over it');
+  };
+  $('edit-load').addEventListener('click', () => {
+    if (!loadGuard()) return;
+    $('edit-file').value = '';                       // picking the same file twice must count both times
+    $('edit-file').click();
+  });
+  $('edit-file').addEventListener('change', async () => {
+    const file = $('edit-file').files?.[0]; if (!file) return;
+    try { loadText(await file.text(), file.name); }
+    catch (err) { say(`That file was not loaded: ${esc(err.message || String(err))}.`, 12); }
+  });
+  // dropping a file on the editor panel is the same as Load a file
+  $('route-edit').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  $('route-edit').addEventListener('drop', async (e) => {
+    const file = e.dataTransfer?.files?.[0]; if (!file) return;      // moving a step about in the list is not a file
+    e.preventDefault();
+    if (!loadGuard()) return;
+    try { loadText(await file.text(), file.name); }
+    catch (err) { say(`That file was not loaded: ${esc(err.message || String(err))}.`, 12); }
+  });
   $('edit-revert').addEventListener('click', () => { if (mayDiscard('revert', 'load the picked route again')) load(deps.routePick()); });
   $('edit-remove').addEventListener('click', async () => {
     const p = deps.routePick(); if (!p.user) return;

@@ -5,7 +5,7 @@
 #include "mathlib/units/coordinate.hpp"
 
 #ifndef quadrant
-#define quadrant 1
+#define quadrant 4
 #endif
 
 namespace localization {

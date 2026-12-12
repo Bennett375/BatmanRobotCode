@@ -1211,6 +1211,24 @@ function beginStep(step) {
         if (!(off <= DROP_OK)) st.note = off === Infinity ? 'let go with no Goal under the claw' : 'let go ' + off.toFixed(2) + ' in off the Goal\'s axis';
       }
       break;
+    // pickup stand: one press of the standing-pin macro the driver has on Y (controls.cpp, run_pickup_stand).
+    // The route presses it twice: the first raises the claw to its engagement angle and starts the gentle
+    // intake, the second drops the claw onto the standing Pin, runs the rollers in and brings the claw back to
+    // 90 degrees. Like the robot's macro it moves only the claw - the lift stays where the route put it (at
+    // clearance), and the route lowers it once the Pin is in the claw.
+    case 'pickup': {
+      preset.goal = null; afterScore();
+      if (!grab.primed || robot.state.clawDeg < 100) {
+        grab.primed = true;
+        st.claw = auto.clawGoal = target.claw = ROBOT.claw.angles.value.fullUp;
+        auto.rollers = 20 / 127;         // persistent intake 20 while reversing over the Pin (controls.cpp:115)
+      } else {
+        grab.primed = false;
+        st.claw = auto.clawGoal = target.claw = ROBOT.claw.angles.value.up;
+        auto.rollers = 1;                // intake 127 as the claw comes down onto the Pin (controls.cpp:88)
+      }
+      break;
+    }
     // the reference routines ask for 118 degrees; the claw's own fully-up angle is 117.5 (controls.cpp:34), so stop there
     // `nowait` starts the move and goes straight on to the next step, so the lift or claw moves while the robot
     // drives; `lift wait` / `claw wait` then holds the route until the last such move has got there.
@@ -1278,6 +1296,7 @@ function runStep(step, st, dt) {
       return false;
     }
     case 'claw': return Math.abs(robot.state.clawDeg - st.claw) < 0.3 || (target.claw === null && step.args[0] !== 'wait') || ((stalled > 0 || st.t > 5) && st.t > 1 && ((st.note = 'claw stopped at ' + robot.state.clawDeg.toFixed(0) + ' degrees'), true));
+    case 'pickup': return Math.abs(robot.state.clawDeg - st.claw) < 0.3 || ((stalled > 0 || st.t > 5) && st.t > 1 && ((st.note = 'pickup stand stopped at ' + robot.state.clawDeg.toFixed(0) + ' degrees'), true));
     case 'lift': return Math.abs(robot.state.liftDeg - st.lift) < 2 || ((stalled > 0 || st.t > 10) && st.t > 0.5 && ((st.note = 'lift stopped at ' + robot.state.liftDeg.toFixed(0)), true));
     case 'wait_load': {
       const inside = physics.carried().some((c) => c.state === 'held' || c.state === 'grab' || (c.state === 'transit' && !c.loose));

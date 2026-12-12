@@ -6,6 +6,12 @@
 *.bin
 *.elf
 
+node_modules/
+package-lock.json
+locales/
+tools/auton-designer/release/
+Batman 3D Autonomous Studio.exe
+
 # PROS
 bin/
 .vscode/*
@@ -16,3 +22,4 @@ temp.log
 temp.errors
 *.ini
 .d/
+

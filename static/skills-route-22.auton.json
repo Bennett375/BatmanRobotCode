@@ -4,7 +4,7 @@
   "name": "Route 22 (robot code)",
   "mode": "SKILLS",
   "settings": {
-    "route": "BOOMERANG",
+    "route": "TURN_DRIVE_TURN",
     "backwards": false,
     "speed": 60
   },

@@ -59,6 +59,11 @@
 #   claw DEGREES [nowait]    claw pivot to an angle           (roller.spin_to(127, DEGREES))
 #   claw wait                hold the route until a `nowait` claw move has finished
 #   claw up                  roller.up_async()
+#   pickup stand             one press of the standing-pin macro the driver has on a button
+#                            (controls.cpp, run_pickup_stand). A route presses it twice, with the reverse over
+#                            the Pin between: the first raises the claw to its engagement angle with a gentle
+#                            intake running, the second drops the claw onto the Pin, runs the rollers in and puts
+#                            the claw back at 90 degrees. It does not move the lift: put that at 200 first
 #   lift POSITION [nowait]   lift to a motor position, up or down as needed. With `nowait` the route goes
 #                            straight on, so the lift moves while the robot drives
 #   lift wait                hold the route until a `nowait` lift move has finished

@@ -74,6 +74,10 @@ const CHECK = {
     return 'needs in, out, stop, hold SPEED, release or out_for SPEED MS';
   },
   claw: (a) => { if (a.length === 1 && ['up', 'wait'].includes(a[0])) return ''; const n = (a.length === 1 || (a.length === 2 && a[1] === 'nowait')) && nums(a, 0, 1); return n && n[0] >= 0 && n[0] <= 120 ? '' : 'needs up, wait, or an angle from 0 to 120 (optionally followed by nowait)'; },
+  // pickup stand: one press of the driver's standing-pin macro (controls.cpp, run_pickup_stand). A route
+  // presses it twice, with the reverse over the Pin in between: the first raises the claw and starts a
+  // gentle intake, the second drops it onto the Pin, runs the rollers in and returns the claw to 90.
+  pickup: (a) => (a.length === 0 || (a.length === 1 && a[0] === 'stand') ? '' : 'takes stand, or nothing after it'),
   lift: (a) => { if (a.length === 1 && a[0] === 'wait') return ''; const n = (a.length === 1 || (a.length === 2 && a[1] === 'nowait')) && nums(a, 0, 1); return n && n[0] >= 0 && n[0] <= 5000 ? '' : 'needs wait, or a position from 0 to 5000 (optionally followed by nowait)'; },
   // what the drive team puts into the Loader next; the robot does nothing for this step
   load: (a) => (a.length === 1 && ['pin', 'cup', 'both'].includes(a[0]) ? '' : 'needs pin, cup or both'),
